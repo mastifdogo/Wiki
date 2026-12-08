@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import attachments, auth, fetch, links, pages
+from . import attachments, auth, fetch, links, pages, webimport
 from .config import get_settings
 from .db import connect, get_db
 from .markdown import slugify
@@ -178,6 +178,23 @@ def page_new(request: Request, title: str = "", con: sqlite3.Connection = Depend
         return RedirectResponse(f"/p/{existing['slug']}/edit", 303)
     return page_html(request, "page_edit.html", page=None, title=title, body="",
                      tags="", comment="", base_rev=0, error="", preview="", files=[])
+
+
+@router.post("/new/from-url")
+def page_from_url(request: Request, url: str = Form(""),
+                  con: sqlite3.Connection = Depends(get_db)):
+    """Read a web page into the editor. Nothing is saved until Save is pressed."""
+    title = body = error = notice = ""
+    try:
+        html, final = fetch.fetch_html(url)
+        title, body = webimport.page_from_html(html, final)
+        notice = (f"Read from {final}. Nothing is saved yet: check the text, then press Save."
+                  " Pictures are not brought along.")
+    except fetch.FetchError as e:
+        error = str(e)
+    return page_html(request, "page_edit.html", page=None, title=title, body=body,
+                     tags="", comment="", base_rev=0, error=error, notice=notice,
+                     preview=pages.render(con, body), files=[], url=url if error else "")
 
 
 @router.get("/p/{slug}/edit")

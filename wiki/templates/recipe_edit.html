@@ -26,6 +26,15 @@
 {% block main %}
 <h1>{% if row %}Edit recipe{% else %}New recipe{% endif %}</h1>
 {% if errors %}<div class="error" role="alert"><p>Not saved yet:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if notice|default("") %}<p class="notice">{{ notice }}</p>{% endif %}
+{% if not row %}
+<form method="post" action="/recipes/from-url" class="upload fromurl">
+  <label class="grow">Or start from a web address
+    <input type="text" name="url" inputmode="url" placeholder="https://…" value="{{ url|default('') }}" required></label>
+  <button class="button small">Read the page</button>
+</form>
+<p class="muted hint">The wiki downloads the page once and fills in the form from the recipe data the page publishes. Only public web addresses work.</p>
+{% endif %}
 <form method="post" action="/recipes/save" id="recipe-form" class="editor">
   <input type="hidden" name="recipe_id" value="{{ row.id if row else '' }}">
   <input type="hidden" name="base_rev" value="{{ base_rev }}">

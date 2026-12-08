@@ -200,3 +200,6 @@ button.round { width: 2.75rem; height: 2.75rem; border-radius: 50%; font: inheri
   h2 { break-after: avoid; }
   .steps .qty { text-decoration: none; }
 }
+
+.fromurl { margin: 0 0 .3rem; padding: .8rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.fromurl + .hint { margin: 0 0 1.5rem; }

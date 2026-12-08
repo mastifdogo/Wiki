@@ -6,10 +6,10 @@ import sqlite3
 import zipfile
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from .. import links
+from .. import fetch, links, webimport
 from ..db import get_db
 from ..markdown import slugify
 from ..web import page_html
@@ -90,6 +90,27 @@ def recipe_new(request: Request, title: str = "", con: sqlite3.Connection = Depe
         return RedirectResponse(f"/r/{existing['slug']}/edit", 303)
     return page_html(request, "recipe_edit.html", row=None, form=forms.blank(title),
                      base_rev=0, errors=[])
+
+
+@router.post("/recipes/from-url")
+def recipe_from_url(request: Request, url: str = Form("")):
+    """Read a recipe from a web page into the form. Nothing is saved until Save."""
+    form, errors, notice = forms.blank(), [], ""
+    try:
+        html, final = fetch.fetch_html(url)
+        node = webimport.find_recipe(html)
+        if node is None:
+            errors = ["That page does not publish its recipe in a form the wiki can read"
+                      " by itself. Nothing was imported."]
+        else:
+            form = webimport.recipe_form(node, final)
+            notice = (f"Read from {final}, from the recipe data the page publishes; nothing"
+                      " was sent to Claude. Nothing is saved yet: check every amount against"
+                      " the original, then press Save.")
+    except fetch.FetchError as e:
+        errors = [str(e)]
+    return page_html(request, "recipe_edit.html", row=None, form=form, base_rev=0,
+                     errors=errors, notice=notice, url=url if errors else "")
 
 
 @router.get("/recipes/export.zip")

@@ -13,7 +13,7 @@ from urllib.parse import urljoin, urlsplit
 
 MAX_REDIRECTS = 5
 TIMEOUT = 15
-USER_AGENT = "wiki-image-fetch/1"
+USER_AGENT = "wiki-fetch/1"
 
 
 class FetchError(Exception):
@@ -74,15 +74,15 @@ def check_url(url: str) -> tuple[str, str, int, str]:
     return parts.scheme, parts.hostname, port, path
 
 
-def fetch_image(url: str, max_bytes: int) -> tuple[bytes, str]:
-    """Returns the bytes and the last part of the address, as a file name."""
+def fetch_url(url: str, max_bytes: int, accept: str) -> tuple[bytes, str, str]:
+    """Returns the bytes, the address they finally came from, and the Content-Type."""
     for _ in range(MAX_REDIRECTS + 1):
         scheme, host, port, path = check_url(url)
         ip = _resolve(host, port)
         conn = (_PinnedHTTPS if scheme == "https" else _PinnedHTTP)(host, port, ip)
         try:
             conn.request("GET", path, headers={
-                "User-Agent": USER_AGENT, "Accept": "image/*", "Accept-Encoding": "identity"})
+                "User-Agent": USER_AGENT, "Accept": accept, "Accept-Encoding": "identity"})
             resp = conn.getresponse()
             if resp.status in (301, 302, 303, 307, 308):
                 target = resp.getheader("Location")
@@ -94,9 +94,8 @@ def fetch_image(url: str, max_bytes: int) -> tuple[bytes, str]:
                 raise FetchError(f"The other site answered {resp.status}.")
             data = resp.read(max_bytes + 1)
             if len(data) > max_bytes:
-                raise FetchError("That file is larger than 20 MB.")
-            name = urlsplit(url).path.rstrip("/").rsplit("/", 1)[-1] or "image"
-            return data, name
+                raise FetchError(f"That is larger than {max_bytes // (1024 * 1024)} MB.")
+            return data, url, resp.getheader("Content-Type") or ""
         except ssl.SSLError:
             raise FetchError("The other site's certificate could not be verified.")
         except (OSError, http.client.HTTPException):
@@ -104,3 +103,26 @@ def fetch_image(url: str, max_bytes: int) -> tuple[bytes, str]:
         finally:
             conn.close()
     raise FetchError("Too many redirects.")
+
+
+def fetch_image(url: str, max_bytes: int) -> tuple[bytes, str]:
+    """Returns the bytes and the last part of the address, as a file name."""
+    data, final, _ = fetch_url(url.strip(), max_bytes, "image/*")
+    return data, urlsplit(final).path.rstrip("/").rsplit("/", 1)[-1] or "image"
+
+
+MAX_HTML = 5 * 1024 * 1024
+
+
+def fetch_html(url: str) -> tuple[str, str]:
+    """A web page as text, and the address it finally came from."""
+    data, final, ctype = fetch_url(url.strip(), MAX_HTML, "text/html,application/xhtml+xml")
+    if ctype and "html" not in ctype.lower() and "text/plain" not in ctype.lower():
+        raise FetchError("That address is not a web page.")
+    import re
+    m = re.search(r"charset=[\"']?([\w-]+)", ctype, re.I) or \
+        re.search(rb"<meta[^>]+charset=[\"']?([\w-]+)".decode(), data[:4096].decode("ascii", "replace"), re.I)
+    try:
+        return data.decode(m.group(1) if m else "utf-8", "replace"), final
+    except LookupError:
+        return data.decode("utf-8", "replace"), final
