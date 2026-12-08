@@ -46,7 +46,9 @@ def create_app() -> FastAPI:
             if fresh:       # a new container: the first visitor chooses the password
                 return RedirectResponse("/setup", 303)
             if not ok:
-                if request.method == "GET" and "hx-request" not in request.headers:
+                accept = request.headers.get("accept", "")
+                script = "application/json" in accept and "text/html" not in accept
+                if request.method == "GET" and "hx-request" not in request.headers and not script:
                     nxt = path + ("?" + request.url.query if request.url.query else "")
                     return RedirectResponse("/login?next=" + quote(nxt), 303)
                 return PlainTextResponse("Log in first.", 401)
@@ -69,6 +71,21 @@ def create_app() -> FastAPI:
 from fastapi import APIRouter  # noqa: E402
 
 router = APIRouter()
+
+
+@router.get("/capture")
+def capture(request: Request):
+    """The phone app: photograph a recipe, send it, watch it being read."""
+    from .extract import imports
+    return page_html(request, "capture.html", max_photos=imports.MAX_PHOTOS)
+
+
+@router.get("/capture/sw.js")
+def capture_worker():
+    """The capture app's service worker. It lives with the other static files
+    but is served from here so that it may look after /capture itself."""
+    return FileResponse(HERE / "static" / "capture" / "sw.js", media_type="text/javascript",
+                        headers={"Service-Worker-Allowed": "/capture", "Cache-Control": "no-cache"})
 
 
 def safe_next(target: str | None) -> str:

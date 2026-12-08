@@ -1,12 +1,17 @@
 # make test                    the Python and JavaScript tests
+# make e2e                     the capture app in a headless browser
 # make release VERSION=v1.2.3  dist/wiki-v1.2.3-linux-amd64.tar.gz
 # make template VERSION=v1.2.3 the Proxmox LXC template (needs root, mmdebstrap, zstd)
 VERSION ?= v0.0.0-dev
 
-.PHONY: test release template
+.PHONY: test e2e release template
 test:
 	python3 -m pytest -q
 	node --test tests/js/*.test.mjs
+
+# The capture app in a real browser (needs Playwright's Chromium).
+e2e:
+	node tests/e2e/capture.e2e.cjs
 
 release:
 	sh deploy/build-release.sh $(VERSION)

@@ -34,6 +34,11 @@ jobs:
           python -m pip install --quiet -r requirements-test.txt
           python -m pip install --quiet --no-deps -e .
       - run: make test
+      - name: The capture app in a real browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          NODE_PATH="$PWD/node_modules" make e2e
 
   template:
     runs-on: ubuntu-24.04

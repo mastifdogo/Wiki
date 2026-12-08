@@ -8,7 +8,7 @@
     <form method="post" action="/login">
       <input type="hidden" name="next" value="{{ next }}">
       <label>Password <input type="password" name="password" autocomplete="current-password" autofocus required></label>
-      <label class="inline"><input type="checkbox" name="trusted" value="1"> This is my own device: keep me signed in for 180 days</label>
+      <label class="inline"><input type="checkbox" name="trusted" value="1"{% if next.startswith("/capture") %} checked{% endif %}> This is my own device: keep me signed in for 180 days</label>
       <button class="primary" type="submit">Sign in</button>
     </form>
   </div>

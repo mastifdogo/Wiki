@@ -69,6 +69,11 @@ A container made from the template installs the newest release by itself on
 its first start (it needs to reach github.com). Later updates: the **Updates**
 page.
 
+### On a phone
+
+Photographing recipes with the capture app, trusting the certificate on iOS
+and Android, and reaching the wiki through Tailscale: [docs/phone.md](docs/phone.md).
+
 ## Inside the container
 
 `pct enter <ctid>` on the host gives a root shell without a password.

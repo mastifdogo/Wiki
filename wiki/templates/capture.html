@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Recipe capture · Wiki</title>
+<link rel="manifest" href="/static/capture/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/capture/icon-180.png">
+<link rel="icon" href="/static/capture/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Capture">
+<meta name="theme-color" content="#1f6feb">
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/capture/capture.css">
+<script src="/static/theme.js"></script>
+<script src="/static/capture/queue.js" defer></script>
+<script src="/static/capture/app.js" defer></script>
+</head>
+<body class="capture" data-max-photos="{{ max_photos }}">
+<header class="cap-top">
+  <h1>Recipe capture</h1>
+  <a href="/recipes/imports">Open the wiki</a>
+</header>
+
+<main>
+  <p id="offline" class="notice warn" hidden>This phone cannot reach the wiki right now. Photos stay on this phone and are sent when it can.</p>
+  <div id="login" class="notice warn" hidden>
+    <p>The wiki has logged this phone out. Nothing is lost: log in and the waiting recipes are sent.</p>
+    <p><a class="button primary" href="/login?next=/capture">Log in</a></p>
+  </div>
+  <p id="problem" class="notice error" role="alert" hidden></p>
+
+  <section id="home">
+    <button id="new" class="primary big" type="button">New recipe</button>
+
+    <h2 id="waiting-title" hidden>Waiting on this phone</h2>
+    <ul id="waiting" class="cap-list"></ul>
+
+    <h2 id="sent-title" hidden>Sent to the wiki</h2>
+    <ul id="sent" class="cap-list"></ul>
+
+    <p id="empty" class="muted">Nothing here yet. Tap New recipe, photograph each page or card of one recipe in reading order, then send.</p>
+
+    <p class="muted small"><strong>What leaves this phone:</strong> the photos you send go to your wiki, and the wiki sends them to Anthropic's Claude API to be read. What comes back is a draft for you to check, not a recipe.</p>
+    <p id="nosw" class="muted small" hidden>This browser will not keep the app for offline use here (it needs the wiki's certificate to be trusted on this phone). Photos are still queued while this page stays open.</p>
+  </section>
+
+  <section id="draft" hidden>
+    <h2>New recipe <span id="count" class="badge"></span></h2>
+    <p id="draft-hint" class="muted">One photo per page or card, in reading order.</p>
+    <ol id="photos" class="cap-photos"></ol>
+    <p id="working" class="muted" hidden>Preparing the photo…</p>
+    <p id="full" class="notice" hidden>That is the most photos one recipe can have ({{ max_photos }}).</p>
+
+    <div class="cap-actions">
+      <label id="add" class="button big primary">
+        <input id="camera" type="file" accept="image/*" capture="environment">
+        <span id="add-label">Take a photo</span>
+      </label>
+      <button id="send" class="big" type="button" hidden>Send to the wiki</button>
+      <div class="cap-minor">
+        <label class="button"><input id="library" type="file" accept="image/*" multiple>From the photo library</label>
+        <button id="later" type="button">Back</button>
+        <button id="discard" class="danger" type="button">Discard</button>
+      </div>
+    </div>
+    <input id="retake" type="file" accept="image/*" capture="environment" class="cap-hidden" tabindex="-1" aria-hidden="true">
+  </section>
+</main>
+</body>
+</html>
