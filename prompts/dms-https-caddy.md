@@ -1,3 +1,5 @@
+> **Superseded.** The docwiki-api skill now documents DocWiki API 1.1, which already serves HTTPS only through its own certificate authority (`/ca.crt`, `docwiki tls add-name`, `tls.root_sha256` in `/status`). Kept for reference; don't run it unless your DMS is older than 1.1.
+
 # Change request: docwiki-dms, serve HTTPS through Caddy with its own internal certificate authority
 
 DocWiki (mastifdogo/DMS) currently serves its web pages and `/api/v1` over plain HTTP on port 8080. Put Caddy in front of it with Caddy's internal CA, so that browsers and API clients (the wiki and anything else) use HTTPS and verify the certificate against a root I install myself. This is a change to an existing app shipped as a Proxmox LXC template. Use the **proxmox-lxc-template skill** for the build script, first boot, units, release and docs, and read its pitfalls.md before touching the build script. Use the **docwiki-api skill** for the current API and update it where this changes it.

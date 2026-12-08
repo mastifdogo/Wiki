@@ -9,7 +9,7 @@ Both servers use the same HTTPS scheme: Caddy in front, each with **its own** Ca
 - The only NAS access is the backups folder: the host's NFSv4.2 mount at /mnt/pve/nas/docs/backups/wiki, bind-mounted into the container at /backup.
 - Names the wiki is reached by: wiki.lan, the container IP, the Tailscale name  ← edit
 - DMS address: https://dms.lan  ← edit (must be one of the DMS's `TLS_NAMES`)
-- DMS API: `openapi.json` from the **HTTPS-enabled** docwiki-dms release is in this repo at `contracts/dms-openapi.json`. Build and test against it; if it differs from the skill's reference, the file wins.
+- DMS API: **1.1 or later** (HTTPS only; `http://…:8080` no longer answers). Its `openapi.json` is in this repo at `contracts/dms-openapi.json`. Build and test against it; if it differs from the skill's reference, the file wins.
 - GitHub repo: mastifdogo/Wiki
 
 ## Before writing code
@@ -37,10 +37,11 @@ Read this spec, both skills and the DMS OpenAPI file, ask me up to 5 questions t
 ## Trusting the DMS certificate
 - The settings page takes the DMS root certificate three ways: paste PEM, upload a file, or "Fetch from DMS", which downloads `http://<dms-host>/ca.crt`. In every case it shows the SHA-256 fingerprint and **requires me to confirm it matches the one on the DMS console/status page** before saving. Reject anything that isn't a single CA certificate (basicConstraints CA:TRUE).
 - Store it at /etc/wiki/dms-ca.crt (0644 root:wiki, written via a small root-owned helper or a directory the `wiki` user may write; say which). Replacing it shows old and new fingerprints.
-- The DMS client builds its SSL context from that file plus the system trust store, with hostname checking on. There is no "skip verification" option anywhere, and http:// DMS URLs are refused.
+- The DMS client builds its SSL context from that file plus the system trust store, with hostname checking on (the same as the skill client's `DOCWIKI_CA`). There is no "skip verification" option anywhere, and http:// DMS URLs are refused rather than followed through the port-80 redirect, which would already have sent the token unencrypted.
 - Distinct messages, each with its fix:
-  - "DMS certificate not trusted, add or update its root certificate in Settings" (unknown issuer, e.g. after the DMS was rebuilt)
+  - "DMS certificate not trusted, add or update its root certificate in Settings" (unknown issuer: no root stored, an old root, or the DMS was rebuilt and `tls.root_sha256` changed)
   - "DMS certificate doesn't cover <name>, use one of its names or add it with `docwiki tls add-name` on the DMS" (hostname mismatch)
+  - "DMS certificate not valid yet or expired, check this container's clock" (time errors)
   - "DMS unreachable" (DNS, refused, timeout)
   - "DMS token rejected" (401; stop, don't retry) and "DMS is refusing this address for a few minutes" (429)
   - "DMS storage unavailable, try later" (503 on files)
@@ -54,6 +55,7 @@ Read this spec, both skills and the DMS OpenAPI file, ask me up to 5 questions t
 
 ## DMS integration (endpoints per the docwiki-api skill)
 - Settings page for the DMS base URL (https), API token and root certificate, with a "test connection" button that calls `GET /api/v1/status` with the token and shows version, NAS state, the DMS's `tls.root_sha256` (compared against the stored root) and any of the errors above. The token is stored in /etc/wiki/wiki.env, never logged, never sent to the browser.
+- An optional "Open in DocWiki" link per document uses `links.web`; note in the docs that it needs the DMS root installed on that device too. Everything else goes through the wiki.
 - `[[doc:123]]` (and `[[doc:123|text]]`) renders as a link with the document's title, date and a thumbnail from `GET /documents/{id}/pages/1/image`, cached briefly. A document page in the wiki shows the DMS text from `GET /documents/{id}` and lists the wiki pages that link to it. Keep `[?]` visible.
 - Thumbnails and files are fetched by the wiki server and passed on to the browser, so the browser only ever talks to the wiki
 - One search box: results from wiki pages and from `GET /documents?q=…`, shown in two labelled groups
@@ -75,11 +77,11 @@ Read this spec, both skills and the DMS OpenAPI file, ask me up to 5 questions t
 - No secrets, host keys, machine-id, hostname, Caddy PKI data or DMS root certificate in the image. Run check-template.py on the result.
 - First boot (idempotent, works without systemd): host keys, app secret, admin password in a root-only file named in /etc/motd with a forced change at first login, DB migrations, set `TLS_NAMES` and write the Caddyfile, start Caddy once to create the CA and read its fingerprint, check /backup is mounted and writable and print the exact host fix if not, write motd with the https URL and root fingerprint, state file last.
 - Nightly backup to /backup: SQLite online backup as dated files with retention, a Markdown export of all pages as a zip, attachments, and a RESTORE.txt. Never include the env file, API key, DMS token or CA key. The DMS root certificate may be included (it is public). If /backup is missing, warn on the status page and never fall back elsewhere.
-- `wiki doctor` CLI: DB, /backup mount and ownership, DMS reachable, DMS certificate trusted and covering the configured name, DMS root fingerprint matching `/status`, token valid, API key, free space, own TLS names, own leaf expiry and renewal, own root fingerprint.
+- `wiki doctor` CLI: DB, /backup mount and ownership, DMS reachable, DMS certificate trusted and covering the configured name, DMS root fingerprint matching `/status`, token valid, API key, free space, own TLS names, own leaf expiry and renewal, own root fingerprint, and the container's clock (NTP synced).
 - `wiki export` and `wiki import` CLI for Markdown.
 
 ## Release
-`.github/workflows/release.yml` from the skill: tests, app tarball, template, SHA256SUMS, GitHub Release with wget, sha256sum and `pct create` lines. Suffixed tags are pre-releases. State in the release notes which DMS API version it needs (the HTTPS one or later).
+`.github/workflows/release.yml` from the skill: tests, app tarball, template, SHA256SUMS, GitHub Release with wget, sha256sum and `pct create` lines. Suffixed tags are pre-releases. State in the release notes that it needs DMS API 1.1 or later.
 
 ## Testing
 pytest with the DMS mocked from `contracts/dms-openapi.json` **served over HTTPS by a test CA generated in the test run**, and Claude mocked, plus one opt-in live test for each. Test: revisions and restore, backlinks, rename redirects, combined search, DMS down, DMS certificate from an untrusted CA, DMS certificate for the wrong name, DMS root replaced (old root stored), http:// DMS URL refused, invalid token with no retry, local_only excluded from Ask and Draft, the spend cap, no API key, /backup missing, export and import round trip. In a chroot of the built image: run first boot, confirm no CA exists before it, and confirm `caddy validate` passes after it.
