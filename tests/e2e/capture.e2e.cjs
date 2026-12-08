@@ -112,6 +112,43 @@ const step = (name) => console.log("ok  " + name);
     assert.equal(await page.locator("img[src^='/media/recipe-photos/']").count() >= 2, true);
     step("progress reaches ready, and the link opens the draft with both photos");
 
+    // Accept the draft, then read the recipe in the app, with and without the wiki.
+    await page.click("text=Accept and publish");
+    await page.waitForURL(/\/r\/oat-biscuits/);
+    await page.goto(URL_ + "/capture#recipes");
+    await page.waitForSelector("#recipe-list a:has-text('Oat biscuits')");
+    assert.match(await page.textContent("#cook-status"), /1 recipe on this phone/);
+    await page.fill("#find", "zucchini");
+    assert.equal(await page.locator("#recipe-list a").count(), 0);
+    await page.fill("#find", "butter");                       // found by an ingredient
+    await page.click("#recipe-list a");
+    await page.waitForSelector("#reading:not([hidden]) #recipe .qty");
+    assert.equal(await page.textContent("#reading-title"), "Oat biscuits");
+    assert.match(await page.textContent("#recipe"), /1\[\?\] minutes/);   // [?] stays visible
+    assert.equal((await page.textContent("#recipe .qty")).trim(), "½ cup");
+    for (let i = 0; i < 4; i++) await page.click("#rs-plus");
+    assert.equal((await page.textContent("#recipe .qty")).trim(), "1 cup");
+    assert.match(await page.textContent("#rs-out"), /2× · 48 biscuits/);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, "m4-recipe.png") });
+    step("recipes are listed, searched, opened and scaled in the app");
+
+    await stop();
+    await page.reload();
+    await page.waitForSelector("#reading:not([hidden]) #recipe .qty");
+    assert.equal((await page.textContent("#recipe .qty")).trim(), "1 cup");          // the size is remembered
+    await page.click("text=All recipes");
+    await page.waitForSelector("#recipe-list a:has-text('Oat biscuits')");
+    await page.waitForFunction(() => /cannot be reached: this is the copy from/.test(document.getElementById("cook-status").textContent));
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, "m4-recipes-offline.png") });
+    step("with no wiki the recipes are still there, and the app says the copy may be old");
+    await start();
+
+    await page.goto(URL_ + "/capture");
+    await page.waitForFunction(() => /Wiki version/.test(document.getElementById("version").textContent));
+    await page.click("#update");
+    await page.waitForFunction(() => /not set up on this wiki/.test(document.getElementById("update-note").textContent));
+    step("the update button asks the wiki (here: a wiki with no updater says so)");
+
     // Logged out: the next recipe waits and the app says to log in.
     await page.goto(URL_ + "/capture");
     await ctx.clearCookies();

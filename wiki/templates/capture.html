@@ -12,10 +12,13 @@
 <meta name="apple-mobile-web-app-title" content="Capture">
 <meta name="theme-color" content="#1f6feb">
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/wiki.css">
 <link rel="stylesheet" href="/static/capture/capture.css">
 <script src="/static/theme.js"></script>
 <script src="/static/capture/queue.js" defer></script>
 <script src="/static/capture/app.js" defer></script>
+<script src="/static/scale.js" defer></script>
+<script src="/static/capture/cookbook.js" defer></script>
 </head>
 <body class="capture" data-max-photos="{{ max_photos }}">
 <header class="cap-top">
@@ -23,7 +26,13 @@
   <a href="/recipes/imports">Open the wiki</a>
 </header>
 
+<nav class="cap-tabs" aria-label="This app">
+  <a href="#" id="go-capture" aria-current="page">Capture</a>
+  <a href="#recipes" id="go-recipes">Recipes</a>
+</nav>
+
 <main>
+<div id="tab-capture">
   <p id="offline" class="notice warn" hidden>This phone cannot reach the wiki right now. Photos stay on this phone and are sent when it can.</p>
   <div id="login" class="notice warn" hidden>
     <p>The wiki has logged this phone out. Nothing is lost: log in and the waiting recipes are sent.</p>
@@ -43,6 +52,12 @@
     <p id="empty" class="muted">Nothing here yet. Tap New recipe, photograph each page or card of one recipe in reading order, then send.</p>
 
     <p class="muted small"><strong>What leaves this phone:</strong> the photos you send go to your wiki, and the wiki sends them to Anthropic's Claude API to be read. What comes back is a draft for you to check, not a recipe.</p>
+    <section id="about">
+      <h2>This app</h2>
+      <p id="version" class="muted small">It is updated together with the wiki.</p>
+      <p id="update-note" class="notice" role="status" hidden></p>
+      <button id="update" type="button">Check for updates</button>
+    </section>
     <p id="nosw" class="muted small" hidden>This browser will not keep the app for offline use here (it needs the wiki's certificate to be trusted on this phone). Photos are still queued while this page stays open.</p>
   </section>
 
@@ -67,6 +82,29 @@
     </div>
     <input id="retake" type="file" accept="image/*" capture="environment" class="cap-hidden" tabindex="-1" aria-hidden="true">
   </section>
+</div>
+
+<div id="tab-recipes" hidden>
+  <section id="cookbook">
+    <input type="search" id="find" placeholder="Search recipes and ingredients" aria-label="Search recipes and ingredients" autocomplete="off">
+    <p id="cook-status" class="muted small" role="status"></p>
+    <ul id="recipe-list" class="cap-recipes"></ul>
+  </section>
+  <section id="reading" hidden>
+    <p><a href="#recipes" class="button">‹ All recipes</a></p>
+    <h2 id="reading-title" class="cap-title"></h2>
+    <div class="cap-scale" role="group" aria-label="Scale this recipe">
+      <button type="button" id="rs-minus" aria-label="Smaller by a quarter">−</button>
+      <output id="rs-out" aria-live="polite">1×</output>
+      <button type="button" id="rs-plus" aria-label="Larger by a quarter">+</button>
+      <button type="button" id="rs-reset" class="link" hidden>Back to 1×</button>
+    </div>
+    <label class="inline" id="awake-row" hidden><input type="checkbox" id="awake"> Keep the screen on while this recipe is open</label>
+    <div id="recipe"></div>
+    <p class="muted small">Read-only copy kept on this phone. Pictures show only when the wiki can be reached.</p>
+    <p><a id="reading-wiki" class="button" href="/recipes">Open on the wiki</a></p>
+  </section>
+</div>
 </main>
 </body>
 </html>

@@ -50,3 +50,43 @@ def test_scripts_get_401_not_the_login_page(anon):
     r = anon.post("/recipes/import/photos", headers={"Accept": "application/json", "Origin": "http://testserver"},
                   files={"files": ("a.jpg", b"x", "image/jpeg")}, follow_redirects=False)
     assert r.status_code == 401
+
+
+def _recipe(client, title="Flat bread", extra=""):
+    r = client.post("/recipes/save", data={
+        "title": title, "tags": "bread", "yield_amount": "4", "yield_label": "breads",
+        "group_name": [""], "ing_group": ["0"], "ing_qty": ["1 1/2"], "ing_unit": ["cups"],
+        "ing_item": ["flour"], "ing_note": [""], "ing_scales": ["0"],
+        "steps": "Mix.\n\nBake 1[?] minutes." + extra}, follow_redirects=False)
+    assert r.status_code == 303, r.text[:300]
+
+
+def test_recipes_for_the_phone(client):
+    _recipe(client)
+    data = client.get("/capture/recipes.json").json()
+    assert [r["title"] for r in data["recipes"]] == ["Flat bread"]
+    one = data["recipes"][0]
+    assert "flour" in one["words"] and "bread" in one["words"]
+    assert 'class="qty"' in one["html"] and "1[?] minutes" in one["html"]
+    assert "<script" not in one["html"]
+    # Nothing is sent again while the phone's copy is current; a change sends it all.
+    assert client.get("/capture/recipes.json?have=" + data["stamp"]).json() == {"stamp": data["stamp"], "unchanged": True}
+    _recipe(client, "Soup")
+    again = client.get("/capture/recipes.json?have=" + data["stamp"]).json()
+    assert len(again["recipes"]) == 2 and again["stamp"] != data["stamp"]
+
+
+def test_recipes_for_the_phone_need_the_login(anon):
+    assert anon.get("/capture/recipes.json", headers={"Accept": "application/json"}).status_code == 401
+    assert anon.get("/capture/update.json", headers={"Accept": "application/json"}).status_code == 401
+
+
+def test_update_asked_from_the_phone(client, tmp_path, monkeypatch):
+    post = lambda: client.post("/updates/check", headers={"Accept": "application/json", "Origin": "http://testserver"})
+    monkeypatch.setenv("WIKI_UPDATE_CONFIG", str(tmp_path / "missing"))
+    assert post().json() == {"asked": False}                   # no updater on this machine
+    monkeypatch.setenv("WIKI_UPDATE_CONFIG", str(tmp_path))
+    assert post().json() == {"asked": True}
+    assert (tmp_path / "run-now").exists()
+    info = client.get("/capture/update.json").json()
+    assert info["pending"] is True and info["available"] is True and info["installed"]

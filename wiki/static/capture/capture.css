@@ -43,3 +43,22 @@ body.capture { margin: 0; background: var(--bg); color: var(--text); -webkit-tex
   border-top: 1px solid var(--border); margin-top: 1rem; }
 .cap-minor { display: flex; flex-wrap: wrap; gap: .5rem; }
 .cap-minor > * { flex: 1 1 auto; min-height: 2.9rem; display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+
+/* Tabs, the recipes kept on the phone, and the update button. */
+.cap-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; max-width: 34rem; margin: 0 auto .8rem; padding: 0 1rem; box-sizing: border-box; }
+.cap-tabs a { text-align: center; padding: .7rem .4rem; border-radius: .7rem; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); text-decoration: none; font-weight: 600; }
+.cap-tabs a[aria-current=page] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+#find { width: 100%; box-sizing: border-box; min-height: 3rem; font-size: 1.05rem; }
+.cap-recipes { list-style: none; margin: .4rem 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: .8rem; overflow: hidden; }
+.cap-recipes:empty { display: none; }
+.cap-recipes li + li { border-top: 1px solid var(--border); }
+.cap-recipes a { display: block; padding: .85rem .9rem; color: var(--text); text-decoration: none; font-weight: 600; }
+.cap-recipes a span { display: block; font-weight: 400; font-size: .85rem; color: var(--muted); }
+.capture .cap-title { font-size: 1.5rem; margin: .8rem 0 .4rem; }
+.cap-scale { display: flex; align-items: center; gap: .6rem; margin: .6rem 0; }
+.cap-scale button:not(.link) { width: 3rem; height: 3rem; border-radius: 50%; font-size: 1.4rem; margin: 0; padding: 0; }
+.cap-scale output { min-width: 5.5rem; text-align: center; font-weight: 700; }
+#recipe { font-size: 1.08rem; line-height: 1.5; }
+#recipe li { margin: .45rem 0; }
+#about button { min-height: 2.9rem; }

@@ -6,6 +6,16 @@ photos are shrunk on the phone, kept there until the wiki has them, and sent
 again by themselves if the connection drops. After sending, the app shows
 *Uploaded → Reading → Ready to check* and links to the draft.
 
+The app's second tab, **Recipes**, holds every recipe of the wiki. Their text
+is copied to the phone each time the app is opened on the network, so they
+can be searched, read and scaled with no signal (pictures need the wiki). It
+is a read-only copy: recipes are changed on the wiki. "Keep the screen on"
+stops the phone going dark while you cook, where the phone allows it.
+
+At the bottom of the Capture tab, **Check for updates** asks the wiki to look
+for a new release and install it, the same as the wiki's Updates page; the
+app reloads by itself when a new version is in.
+
 It uses the wiki's own login. Tick "This is my own device" when logging in on
 the phone (it is ticked for you when you come from the app) and the phone
 stays signed in for 180 days.
@@ -91,6 +101,6 @@ at home too, the Tailscale name works everywhere.
 - Reading needs the Anthropic API key and room under the monthly spending
   limit. Without them a recipe shows "Uploaded, but waiting" with the reason,
   and is read once that is put right.
-- New versions of the app arrive with the wiki's own updates (the **Updates**
-  page). The phone picks them up the next time the app is opened on the
-  network; there is nothing to install or to key in on the phone.
+- The app is part of the wiki and is updated with it: from the app's own
+  **Check for updates** button, the wiki's **Updates** page, or by itself at
+  night if that is switched on there. There is no key or secret to enter.

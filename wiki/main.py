@@ -6,7 +6,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTextResponse,
+                               RedirectResponse)
 from fastapi.staticfiles import StaticFiles
 
 from . import attachments, auth, fetch, links, pages, updates, webimport
@@ -78,6 +79,39 @@ def capture(request: Request):
     """The phone app: photograph a recipe, send it, watch it being read."""
     from .extract import imports
     return page_html(request, "capture.html", max_photos=imports.MAX_PHOTOS)
+
+
+@router.get("/capture/recipes.json")
+def capture_recipes(request: Request, have: str = "", con: sqlite3.Connection = Depends(get_db)):
+    """Every published recipe, drawn, for the phone to keep and read with no
+    network. `have` is the stamp of the copy the phone holds already."""
+    import hashlib
+    from .recipes.routes import view_model
+    from .web import templates
+    rows = recipe_store.all_published(con)
+    stamp = hashlib.sha256(repr([(r["id"], r["slug"], r["rev_no"], r["updated_at"]) for r in rows]
+                                + [updates.installed_version()]).encode()).hexdigest()[:20]
+    if have == stamp:
+        return JSONResponse({"stamp": stamp, "unchanged": True})
+    out = []
+    for row in rows:
+        recipe = recipe_store.load(row)
+        vm = view_model(con, recipe)
+        html = templates.get_template("_recipe_body.html").render(recipe=recipe, vm=vm)
+        words = " ".join([recipe.title, " ".join(recipe.tags)]
+                         + [i.item for g in recipe.groups for i in g.ingredients])
+        out.append({"id": row["id"], "slug": row["slug"], "title": recipe.title, "tags": recipe.tags,
+                    "unmarked": bool(vm["unmarked"]), "words": words.lower(), "html": html})
+    return JSONResponse({"stamp": stamp, "recipes": out})
+
+
+@router.get("/capture/update.json")
+def capture_update():
+    """What the phone app shows about the wiki's version and its updater."""
+    up = updates.view()
+    return JSONResponse({"available": up["available"], "installed": up["installed"],
+                         "pending": up["pending"], "checked": up["checked"],
+                         "state": up["status"].get("state", ""), "message": up["status"].get("message", "")})
 
 
 @router.get("/capture/sw.js")
@@ -208,9 +242,11 @@ def updates_page(request: Request, asked: str = ""):
 
 
 @router.post("/updates/check")
-def updates_check():
+def updates_check(request: Request):
     if updates.available():
         updates.ask_for_check()
+    if "application/json" in request.headers.get("accept", ""):     # the phone app
+        return JSONResponse({"asked": updates.available()})
     return RedirectResponse("/updates?asked=1", 303)
 
 

@@ -2,12 +2,15 @@
 // phone so it opens with no network. It never touches uploads or anything
 // else on the wiki. Served as /capture/sw.js.
 "use strict";
-const CACHE = "wiki-capture-v1";
+const CACHE = "wiki-capture-v2";
 const SHELL = [
   "/capture",
   "/static/app.css",
   "/static/theme.js",
+  "/static/wiki.css",
+  "/static/scale.js",
   "/static/capture/capture.css",
+  "/static/capture/cookbook.js",
   "/static/capture/queue.js",
   "/static/capture/app.js",
   "/static/capture/manifest.webmanifest",
