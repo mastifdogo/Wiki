@@ -17,7 +17,7 @@
   <label class="group-name">Group name (optional, such as “For the sauce”)
     <input type="text" name="group_name" value="{{ g.name }}"{{ ck(g.name) }} autocomplete="off"></label>
   <div class="ing-rows">{% for r in g.rows %}{{ ing_row(r, index) }}{% endfor %}</div>
-  <p class="actions"><button type="button" class="button small" data-add-row>Add ingredient</button>
+  <p class="actions"><button type="button" data-add-row>Add ingredient</button>
     <button type="button" class="link danger" data-remove-group>Remove this group</button></p>
 </fieldset>
 {% endmacro %}
@@ -31,7 +31,7 @@
     <label>Cook (minutes)<input type="text" name="cook_minutes" value="{{ form.cook_minutes }}" inputmode="numeric" autocomplete="off"></label>
   </div>
   <div id="groups">{% for g in form.groups %}{{ group(g, loop.index0) }}{% endfor %}</div>
-  <p><button type="button" class="button small" id="add-group">Add another group of ingredients</button></p>
+  <p><button type="button" id="add-group">Add another group of ingredients</button></p>
   <p class="muted hint">Amounts are kept exactly: write 1 1/2, ¾, 0.5 or a range like 2-3. Leave the amount empty for “salt, to taste”. Choose “Stays as written” for things that must not change with the size, such as a pan size.</p>
   <label>Steps, one per line
     <textarea name="steps" rows="10"{{ ck(form.steps) }}>

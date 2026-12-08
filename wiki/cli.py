@@ -41,6 +41,32 @@ def cmd_set_password(args) -> int:
     return 0
 
 
+def _as_service_user() -> None:
+    """Run as root, a command would leave root-owned files in the data
+    directory that the service cannot write. Become the wiki user first."""
+    if os.geteuid() != 0:
+        return
+    import pwd
+    try:
+        user = pwd.getpwnam("wiki")
+    except KeyError:
+        return
+    os.setgroups([user.pw_gid])
+    os.setgid(user.pw_gid)
+    os.setuid(user.pw_uid)
+    os.environ["HOME"] = user.pw_dir
+
+
+def cmd_reset_admin_password(args) -> int:
+    _as_service_user()
+    con = connect()
+    migrate(con)
+    auth.clear_password(con)
+    print("The password is removed and every device is signed out.")
+    print("Open the wiki in a browser now and choose a new password.")
+    return 0
+
+
 def cmd_serve(args) -> int:
     import uvicorn
     migrate(connect())
@@ -70,6 +96,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--must-change", action="store_true",
                    help="force a change at the next login")
     p.set_defaults(fn=cmd_set_password)
+
+    sub.add_parser("reset-admin-password",
+                   help="forget the password; the web page then asks for a new one"
+                   ).set_defaults(fn=cmd_reset_admin_password)
 
     p = sub.add_parser("serve", help="run the web server")
     p.add_argument("--host", default="127.0.0.1")

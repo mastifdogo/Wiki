@@ -4,13 +4,13 @@
 {% block main %}
 <p class="crumb"><a href="/r/{{ row.slug }}">{{ row.title }}</a></p>
 <h1>Delete “{{ row.title }}”?</h1>
-<p class="error">This cannot be undone from the wiki. It removes the recipe and all {{ revisions }} revision{{ '' if revisions == 1 else 's' }} of its history{% if row.import_id %}, and the photos or text it was imported from{% endif %}.</p>
+<p class="notice error">This cannot be undone from the wiki. It removes the recipe and all {{ revisions }} revision{{ '' if revisions == 1 else 's' }} of its history{% if row.import_id %}, and the photos or text it was imported from{% endif %}.</p>
 {% if backlinks %}
 <p>These link to it. Their links will stay as written and show as missing:</p>
 <ul class="plain">{% for b in backlinks %}<li><a href="{{ b.url }}">{{ b.title }}</a></li>{% endfor %}</ul>
 {% endif %}
 <form method="post" action="/r/{{ row.slug }}/delete" class="actions">
-  <button class="button danger">Delete recipe</button>
+  <button class="danger">Delete recipe</button>
   <a href="/r/{{ row.slug }}">Keep it</a>
 </form>
 {% endblock %}

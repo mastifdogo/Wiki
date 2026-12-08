@@ -57,7 +57,7 @@ def test_recipe_page(client):
     assert 'data-unmarked="0"' in html                      # 20 minutes and 180 C are not amounts
     assert 'class="wikilink wanted" href="/new?title=Bread"' in html
     assert 'href="/recipes/new?title=Bread%20Rolls"' in html
-    assert "Recipes</a>" in html and 'href="/recipes/new">New recipe' in html
+    assert '<span class="label">Recipes</span>' in html and 'href="/recipes/new"' in html
 
 
 def test_unmarked_amounts_in_steps_are_noticed(client):

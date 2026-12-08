@@ -4,13 +4,13 @@
 {% block mainclass %}wide{% endblock %}
 {% block main %}
 <h1>{% if page %}Edit page{% else %}New page{% endif %}</h1>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
 {% if notice|default("") %}<p class="notice">{{ notice }}</p>{% endif %}
 {% if not page %}
 <form method="post" action="/new/from-url" class="upload fromurl">
   <label class="grow">Or start from a web address
     <input type="text" name="url" inputmode="url" placeholder="https://…" value="{{ url|default('') }}" required></label>
-  <button class="button small">Read the page</button>
+  <button>Read the page</button>
 </form>
 <p class="muted hint">The wiki downloads the page once and turns its main text into Markdown for you to edit. Only public web addresses work.</p>
 {% endif %}
@@ -37,7 +37,7 @@
   <label>What changed (optional)
     <input type="text" name="comment" value="{{ comment }}" maxlength="200"></label>
   <div class="actions">
-    <button class="button">Save</button>
+    <button class="primary">Save</button>
     <a href="{% if page %}/p/{{ page.slug }}{% else %}/pages{% endif %}">Cancel</a>
   </div>
 </form>

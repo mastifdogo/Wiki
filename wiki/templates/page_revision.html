@@ -6,7 +6,7 @@
   <h1>{{ rev.title }} <span class="muted">revision {{ rev.rev_no }}</span></h1>
   {% if rev.rev_no != page.rev_no %}
   <form method="post" action="/p/{{ page.slug }}/restore/{{ rev.rev_no }}" class="actions">
-    <button class="button">Restore this revision</button>
+    <button class="primary">Restore this revision</button>
   </form>
   {% endif %}
 </div>

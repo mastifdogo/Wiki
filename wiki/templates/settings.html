@@ -1,0 +1,29 @@
+{% set section = "settings" %}
+{% extends "base.html" %}
+{% block title %}Settings · Wiki{% endblock %}
+{% block main %}
+<h1>Settings</h1>
+<div class="card">
+  <h2>Sign-in</h2>
+  <p><a class="button" href="/account/password">Change password</a></p>
+  <p class="muted small">Forgot it? On the Proxmox host: <code>pct exec &lt;ctid&gt; -- wiki reset-admin-password</code>, then open the wiki and choose a new one.</p>
+</div>
+<div class="card">
+  <div class="small muted" id="theme-label">Theme</div>
+  <div class="segmented" role="radiogroup" aria-labelledby="theme-label">
+    <label><input type="radio" name="theme" value="system"> System</label>
+    <label><input type="radio" name="theme" value="light"> Light</label>
+    <label><input type="radio" name="theme" value="dark"> Dark</label>
+  </div>
+</div>
+<div class="card">
+  <h2>Reading recipes with Claude</h2>
+  {% if budget.has_key %}<p><span class="badge ok">API key set</span> Model <span class="mono">{{ budget.model }}</span>.</p>
+  {% else %}<p><span class="badge warn">No API key</span> Recipe photos cannot be read until <code>ANTHROPIC_API_KEY</code> is set in <code>/etc/wiki/wiki.env</code> and the wiki is restarted. Typing recipes in by hand works without it.</p>{% endif %}
+  <p>This month: ${{ "%.2f"|format(budget.spent) }} of the ${{ "%.2f"|format(budget.cap) }} cap.</p>
+</div>
+<div class="card">
+  <h2>This wiki</h2>
+  <p>Version <span class="mono">{{ app_version }}</span></p>
+</div>
+{% endblock %}

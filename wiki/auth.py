@@ -53,6 +53,18 @@ def set_password(con: sqlite3.Connection, password: str, must_change: bool) -> N
     con.commit()
 
 
+def has_password(con: sqlite3.Connection) -> bool:
+    row = con.execute("SELECT password_hash FROM auth WHERE id = 1").fetchone()
+    return bool(row and row["password_hash"])
+
+
+def clear_password(con: sqlite3.Connection) -> None:
+    """Back to the first visit: no password, nobody signed in."""
+    con.execute("DELETE FROM auth")
+    con.execute("DELETE FROM sessions")
+    con.commit()
+
+
 def generate_password() -> str:
     return secrets.token_urlsafe(15)
 

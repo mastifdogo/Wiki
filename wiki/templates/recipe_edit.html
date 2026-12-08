@@ -4,13 +4,13 @@
 {% block head %}<script src="/static/recipe-form.js" defer></script>{% endblock %}
 {% block main %}
 <h1>{% if row %}Edit recipe{% else %}New recipe{% endif %}</h1>
-{% if errors %}<div class="error" role="alert"><p>Not saved yet:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if errors %}<div class="notice error" role="alert"><p>Not saved yet:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 {% if notice|default("") %}<p class="notice">{{ notice }}</p>{% endif %}
 {% if not row %}
 <form method="post" action="/recipes/from-url" class="upload fromurl">
   <label class="grow">Or start from a web address
     <input type="text" name="url" inputmode="url" placeholder="https://…" value="{{ url|default('') }}" required></label>
-  <button class="button small">Read the page</button>
+  <button>Read the page</button>
 </form>
 <p class="muted hint">The wiki downloads the page once and fills in the form from the recipe data the page publishes. If the page publishes none, its text is sent to Anthropic's Claude API to be read and comes back as a draft to check. Only public web addresses work.</p>
 {% endif %}
@@ -20,7 +20,7 @@
 {% include "_recipe_fields.html" %}
   <label>What changed (optional)<input type="text" name="comment" value="{{ form.comment }}" maxlength="200"></label>
   <div class="actions">
-    <button class="button">Save</button>
+    <button class="primary">Save</button>
     <a href="{% if row %}/r/{{ row.slug }}{% else %}/recipes{% endif %}">Cancel</a>
   </div>
 </form>

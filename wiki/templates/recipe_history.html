@@ -4,7 +4,7 @@
 {% block main %}
 <p class="crumb"><a href="/r/{{ row.slug }}">{{ row.title }}</a></p>
 <h1>History</h1>
-<table class="list">
+<div class="table-wrap"><table>
   <thead><tr><th>Revision</th><th>Saved (UTC)</th><th>Note</th><th></th></tr></thead>
   <tbody>
   {% for r in revisions %}
@@ -19,5 +19,5 @@
   </tr>
   {% endfor %}
   </tbody>
-</table>
+</table></div>
 {% endblock %}

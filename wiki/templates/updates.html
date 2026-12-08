@@ -1,0 +1,28 @@
+{% set section = "updates" %}
+{% extends "base.html" %}
+{% block title %}Updates · Wiki{% endblock %}
+{% block main %}
+<h1>Updates</h1>
+{% if not up.available %}<div class="notice warn">Updates are not set up on this machine. They work in a container made from the wiki's template.</div>
+{% elif asked %}<div class="notice">Asked for a check. This page shows the result when it is done; reload it in a minute.</div>
+{% elif up.status.message %}<div class="notice {{ {"ok": "ok", "error": "error"}.get(up.status.state, "") }}">{{ up.status.message }}</div>{% endif %}
+<div class="card">
+  <div class="toolbar">
+    <div>
+      <div class="small muted">Installed</div>
+      <div class="mono">{{ up.installed }}</div>
+    </div>
+    <div>
+      <div class="small muted">Last checked</div>
+      <div>{{ up.checked or "Never" }}</div>
+    </div>
+    <span class="spacer"></span>
+    <form method="post" action="/updates/check"><button class="primary" type="submit" title="Look for a newer release on GitHub now and install it"{% if not up.available %} disabled{% endif %}>Check now</button></form>
+  </div>
+  <form method="post" action="/updates/auto">
+    <label class="inline"><input type="checkbox" name="auto" value="on"{% if up.auto %} checked{% endif %}{% if not up.available %} disabled{% endif %}> Install new releases automatically, once a night</label>
+    <p><button type="submit" title="Save the choice above"{% if not up.available %} disabled{% endif %}>Save</button></p>
+  </form>
+  <p class="muted small">An update downloads the newest release from GitHub, checks it, backs up the database, installs it and restarts the wiki. If the new version does not start, the old one is put back.</p>
+</div>
+{% endblock %}

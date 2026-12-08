@@ -1,6 +1,6 @@
 <section id="attachments" class="attachments" aria-labelledby="att-h">
   <h2 id="att-h">Images</h2>
-  {% if file_error %}<p class="error" role="alert">{{ file_error }}</p>{% endif %}
+  {% if file_error %}<p class="notice error" role="alert">{{ file_error }}</p>{% endif %}
   {% if files %}
   <ul class="files">
     {% for f in files %}
@@ -9,7 +9,7 @@
       <img src="{{ url }}" alt="" loading="lazy">
       {% if f.source_url %}{% set md = "[![](%s)](<%s>)"|format(url, f.source_url) %}{% else %}{% set md = "![](%s)"|format(url) %}{% endif %}
       <code>{{ md }}</code>
-      <button type="button" class="button small" data-insert="{{ md }}">Insert</button>
+      <button type="button" data-insert="{{ md }}">Insert</button>
       <form hx-post="/attachments/{{ f.id }}/delete" hx-target="#attachments" hx-swap="outerHTML"
             hx-confirm="Delete {{ f.filename }}? Pages that show it will lose the image.">
         <button class="link danger">Delete</button></form>
@@ -21,13 +21,13 @@
         hx-target="#attachments" hx-swap="outerHTML" class="upload">
     <label>Add an image (JPEG, PNG, GIF or WebP)
       <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" required></label>
-    <button class="button small">Upload</button>
+    <button>Upload</button>
   </form>
   <form hx-post="/p/{{ page.slug }}/attachments/fetch" hx-target="#attachments" hx-swap="outerHTML"
         hx-disabled-elt="find button" class="upload">
     <label class="grow">Or add one from a web address
       <input type="text" name="url" inputmode="url" placeholder="https://…" required></label>
-    <button class="button small">Download once</button>
+    <button>Download once</button>
   </form>
   <p class="muted hint">The picture is downloaded now and kept here. On the page it is shown from this copy; clicking it opens the original address.</p>
 </section>

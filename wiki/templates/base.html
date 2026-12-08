@@ -6,29 +6,57 @@
 <meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
 <title>{% block title %}Wiki{% endblock %}</title>
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/wiki.css">
+<script src="/static/theme.js"></script>
+<script src="/static/shell.js" defer></script>
 <script src="/static/vendor/htmx-2.0.4.min.js" defer></script>
 {% block head %}{% endblock %}
 </head>
 <body>
-{% block chrome %}
-<header class="top">
-  <a class="brand" href="/">Wiki</a>
-  <nav aria-label="Main">
-    <a href="/pages"{% if section|default("pages") == "pages" %} aria-current="page"{% endif %}>Pages</a>
-    <a href="/recipes"{% if section|default("pages") == "recipes" %} aria-current="page"{% endif %}>Recipes</a>
-    <a href="/tags">Tags</a>
-    <a href="/wanted">Wanted</a>
-    {% if section|default("pages") == "recipes" %}<a class="button small" href="/recipes/new">New recipe</a>
-    {% else %}<a class="button small" href="/new">New page</a>{% endif %}
-  </nav>
-  <form class="search" action="/search" role="search">
-    <input type="search" name="q" value="{{ q|default('') }}" placeholder="Search" aria-label="Search">
-  </form>
-  <form class="logout" method="post" action="/logout"><button class="link">Log out</button></form>
-</header>
-{% endblock %}
-<main class="{% block mainclass %}{% endblock %}">
+{% set sec = section|default("pages") %}
+{% block frame %}
+<div class="shell">
+  <aside class="sidebar">
+    <nav aria-label="Main">
+      <div class="top">
+        <a class="brand" href="/"><span class="brand-full">Wiki</span><span class="brand-short">W</span></a>
+        <button class="icon-button collapse-toggle" type="button" aria-label="Collapse the sidebar" title="Collapse the sidebar to icons">
+          <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
+        </button>
+        <button class="icon-button menu-toggle" type="button" aria-label="Menu" title="Show the menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+      </div>
+      <div class="links">
+        <ul>
+          <li><a href="/pages" title="Pages"{% if sec == "pages" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7" /></svg><span class="label">Pages</span></a></li>
+          <li><a href="/recipes" title="Recipes"{% if sec == "recipes" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M6 3v7a3 3 0 0 0 6 0V3M9 3v18M17 3c-2 2-3 5-3 8h3zM17 11v10" /></svg><span class="label">Recipes</span></a></li>
+          <li><a href="/recipes/imports" title="Recipe imports"{% if sec == "imports" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16" /></svg><span class="label">Recipe imports</span></a></li>
+          <li><a href="/tags" title="Tags"{% if sec == "tags" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01" /></svg><span class="label">Tags</span></a></li>
+          <li><a href="/wanted" title="Wanted pages"{% if sec == "wanted" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01" /></svg><span class="label">Wanted pages</span></a></li>
+        </ul>
+        <ul class="bottom">
+          <li><a href="/settings" title="Settings"{% if sec == "settings" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2z" /></svg><span class="label">Settings</span></a></li>
+          <li><a href="/updates" title="Updates"{% if sec == "updates" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg><span class="label">Updates</span></a></li>
+          <li><button class="link theme-toggle" type="button" title="Theme"><svg viewBox="0 0 24 24"></svg><span class="label">Theme</span></button></li>
+          <li><form method="post" action="/logout"><button class="link" type="submit" title="Log out"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg><span class="label">Log out</span></button></form></li>
+        </ul>
+      </div>
+    </nav>
+  </aside>
+  <div class="window">
+    <main class="{% block mainclass %}{% endblock %}">
+      <div class="topbar">
+        <form action="/search" role="search">
+          <input type="search" name="q" value="{{ q|default('') }}" placeholder="Search pages and recipes" aria-label="Search pages and recipes">
+        </form>
+        <a class="button" href="/new" title="Write a new wiki page">New page</a>
+        <a class="button" href="/recipes/new" title="Type in a new recipe">New recipe</a>
+      </div>
 {% block main %}{% endblock %}
-</main>
+    </main>
+  </div>
+</div>
+{% endblock %}
 </body>
 </html>

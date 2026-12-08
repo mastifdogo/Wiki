@@ -1,17 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Log in · Wiki{% endblock %}
-{% block chrome %}{% endblock %}
-{% block mainclass %}narrow{% endblock %}
-{% block main %}
-<h1>Wiki</h1>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form method="post" action="/login" class="stack">
-  <input type="hidden" name="next" value="{{ next }}">
-  <label>Password
-    <input type="password" name="password" autocomplete="current-password" autofocus required>
-  </label>
-  <label class="check"><input type="checkbox" name="trusted" value="1">
-    This is my own device: keep me logged in for 180 days</label>
-  <button class="button">Log in</button>
-</form>
+{% block title %}Sign in · Wiki{% endblock %}
+{% block frame %}
+<div class="single">
+  <div class="card">
+    <h1>Wiki</h1>
+    {% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="/login">
+      <input type="hidden" name="next" value="{{ next }}">
+      <label>Password <input type="password" name="password" autocomplete="current-password" autofocus required></label>
+      <label class="inline"><input type="checkbox" name="trusted" value="1"> This is my own device: keep me signed in for 180 days</label>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+  </div>
+</div>
 {% endblock %}

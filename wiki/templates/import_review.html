@@ -1,4 +1,4 @@
-{% set section = "recipes" %}
+{% set section = "imports" %}
 {% extends "base.html" %}
 {% block title %}Check the draft · Recipes{% endblock %}
 {% block mainclass %}wide{% endblock %}
@@ -6,17 +6,17 @@
 {% block main %}
 <p class="crumb"><a href="/recipes/imports">Drafts and imports</a></p>
 <h1>{% if by_claude %}Check this draft{% else %}Type it in by hand{% endif %}</h1>
-{% if errors %}<div class="error" role="alert"><p>Not accepted yet:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if errors %}<div class="notice error" role="alert"><p>Not accepted yet:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
 {% if saved %}<p class="notice" role="status">Draft saved. It is still not a recipe.</p>{% endif %}
 {% if imp.status == "failed" %}
-<div class="error">
+<div class="notice error">
   <p><strong>This could not be read.</strong> {{ imp.error }}</p>
   <p>{% if photos %}The photos are kept. {% endif %}You can try again, or type the recipe into the form{% if photos %} beside the photos{% endif %}.</p>
-  <form method="post" action="/recipes/import/{{ imp.id }}/retry"><button class="button small">Try reading again</button></form>
+  <form method="post" action="/recipes/import/{{ imp.id }}/retry"><button>Try reading again</button></form>
 </div>
 {% elif by_claude %}
 <div class="notice">
-  <p><span class="badge ready">Read by Claude, unchecked</span> Compare every amount with the original before accepting. Claude can misread a 1/2 as a 1/3.</p>
+  <p><span class="badge warn">Read by Claude, unchecked</span> Compare every amount with the original before accepting. Claude can misread a 1/2 as a 1/3.</p>
   {% if checks %}<p><strong>{{ checks|length }} thing{{ '' if checks|length == 1 else 's' }} to check</strong>, outlined in the form:</p>
   <ul>{% for c in checks %}<li>{{ c }}</li>{% endfor %}</ul>
   {% else %}<p>Nothing was marked unreadable. Still compare the amounts.</p>{% endif %}
@@ -36,8 +36,8 @@
   <form method="post" action="/recipes/import/{{ imp.id }}/save" id="recipe-form" class="editor">
 {% include "_recipe_fields.html" %}
     <div class="actions wrap">
-      <button class="button" name="action" value="accept">Accept and publish</button>
-      <button class="button secondary" name="action" value="draft">Save draft</button>
+      <button class="primary" name="action" value="accept">Accept and publish</button>
+      <button name="action" value="draft">Save draft</button>
       <button class="link danger" form="discard-form">Discard{% if photos %} with its photos{% endif %}</button>
     </div>
   </form>

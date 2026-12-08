@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import attachments, auth, fetch, links, pages, webimport
+from . import attachments, auth, fetch, links, pages, updates, webimport
 from .config import get_settings
 from .db import connect, get_db
 from .markdown import slugify
@@ -19,7 +19,7 @@ from .recipes.routes import router as recipes_router
 from .web import HERE, page_html
 
 
-OPEN_PATHS = ("/login", "/static/", "/healthz")
+OPEN_PATHS = ("/login", "/setup", "/static/", "/healthz")
 CSP = ("default-src 'self'; img-src 'self' data: blob:; object-src 'none'; "
        "base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 
@@ -40,8 +40,11 @@ def create_app() -> FastAPI:
             try:
                 ok = auth.session_valid(con, request.cookies.get(auth.COOKIE))
                 change = ok and auth.must_change(con)
+                fresh = not ok and not auth.has_password(con)
             finally:
                 con.close()
+            if fresh:       # a new container: the first visitor chooses the password
+                return RedirectResponse("/setup", 303)
             if not ok:
                 if request.method == "GET" and "hx-request" not in request.headers:
                     nxt = path + ("?" + request.url.query if request.url.query else "")
@@ -81,8 +84,44 @@ def healthz():
     return PlainTextResponse("ok")
 
 
+def _signed_in(con: sqlite3.Connection, request: Request, trusted: bool, target: str):
+    token, max_age = auth.create_session(con, trusted, request.headers.get("user-agent", ""))
+    response = RedirectResponse(target, 303)
+    response.set_cookie(
+        auth.COOKIE, token, httponly=True, samesite="lax", path="/",
+        secure=not get_settings().dev, max_age=max_age if trusted else None)
+    return response
+
+
+@router.get("/setup")
+def setup_form(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    if auth.has_password(con):
+        return RedirectResponse("/login", 303)
+    return page_html(request, "setup.html", error="", min_len=auth.MIN_PASSWORD)
+
+
+@router.post("/setup")
+def setup(request: Request, password: str = Form(""), confirm: str = Form(""),
+          trusted: str = Form(""), con: sqlite3.Connection = Depends(get_db)):
+    """Only while no password exists. Refused for ever after."""
+    if auth.has_password(con):
+        return RedirectResponse("/login", 303)
+    error = ""
+    if len(password) < auth.MIN_PASSWORD:
+        error = f"Choose a password of at least {auth.MIN_PASSWORD} characters."
+    elif password != confirm:
+        error = "The two passwords are not the same."
+    if error:
+        return page_html(request, "setup.html", 400, error=error, min_len=auth.MIN_PASSWORD)
+    auth.set_password(con, password, must_change=False)
+    return _signed_in(con, request, trusted == "1", "/")
+
+
 @router.get("/login")
-def login_form(request: Request, next: str = "/"):
+def login_form(request: Request, next: str = "/",
+               con: sqlite3.Connection = Depends(get_db)):
+    if not auth.has_password(con):
+        return RedirectResponse("/setup", 303)
     return page_html(request, "login.html", next=safe_next(next), error="")
 
 
@@ -99,14 +138,7 @@ def login(request: Request, password: str = Form(""), trusted: str = Form(""),
         return page_html(request, "login.html", 401, next=safe_next(next),
                          error="Wrong password.")
     throttle.reset()
-    token, max_age = auth.create_session(
-        con, trusted == "1", request.headers.get("user-agent", ""))
-    response = RedirectResponse(safe_next(next), 303)
-    response.set_cookie(
-        auth.COOKIE, token, httponly=True, samesite="lax", path="/",
-        secure=not get_settings().dev,
-        max_age=max_age if trusted == "1" else None)
-    return response
+    return _signed_in(con, request, trusted == "1", safe_next(next))
 
 
 @router.post("/logout")
@@ -141,6 +173,35 @@ def password_change(request: Request, current: str = Form(""), new: str = Form("
     auth.set_password(con, new, must_change=False)
     auth.end_other_sessions(con, request.cookies.get(auth.COOKIE))
     return RedirectResponse("/", 303)
+
+
+# ---------------------------------------------------------------- settings, updates
+
+@router.get("/settings")
+def settings_page(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    from .extract.routes import budget
+    return page_html(request, "settings.html", budget=budget(con),
+                     app_version=updates.installed_version())
+
+
+@router.get("/updates")
+def updates_page(request: Request, asked: str = ""):
+    up = updates.view()
+    return page_html(request, "updates.html", up=up, asked=bool(asked) or up["pending"])
+
+
+@router.post("/updates/check")
+def updates_check():
+    if updates.available():
+        updates.ask_for_check()
+    return RedirectResponse("/updates?asked=1", 303)
+
+
+@router.post("/updates/auto")
+def updates_auto(auto: str = Form("")):
+    if updates.available():
+        updates.set_auto(auto == "on")
+    return RedirectResponse("/updates", 303)
 
 
 # ---------------------------------------------------------------- pages

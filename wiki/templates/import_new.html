@@ -1,4 +1,4 @@
-{% set section = "recipes" %}
+{% set section = "imports" %}
 {% extends "base.html" %}
 {% block title %}Import a recipe · Recipes{% endblock %}
 {% block main %}
@@ -6,12 +6,12 @@
   <h1>Import a recipe</h1>
   <div class="actions">{% if waiting %}<a href="/recipes/imports">Drafts and imports ({{ waiting }})</a>{% endif %}</div>
 </div>
-{% if errors %}<div class="error" role="alert">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+{% if errors %}<div class="notice error" role="alert">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
 <div class="notice">
   <p><strong>What leaves this wiki:</strong> the recipe photos, PDF pages or recipe text you give it on this screen are sent to Anthropic's Claude API to be read. If you import from a web address and the page has no recipe data the wiki can read by itself, that page's text is sent the same way. Nothing else is ever sent: no wiki pages, no saved recipes, and nothing from DocWiki.</p>
   <p>What comes back is a draft. It is not a recipe until you have checked it against the original and accepted it.</p>
 </div>
-{% if budget.blocked %}<p class="error">{{ budget.blocked|replace("so this import is waiting", "so imports wait") }}</p>{% endif %}
+{% if budget.blocked %}<p class="notice error">{{ budget.blocked|replace("so this import is waiting", "so imports wait") }}</p>{% endif %}
 {% include "_import_budget.html" %}
 
 <section class="importway">
@@ -20,7 +20,7 @@
     <label>Photos of one recipe, in reading order, or one PDF
       <input type="file" name="files" accept="image/jpeg,image/png,image/webp,application/pdf" multiple required></label>
     <p class="muted hint">Up to {{ max_photos }} photos or pages make one recipe. Photos are turned upright and kept with the recipe as the original.</p>
-    <p><button class="button">Upload and read</button></p>
+    <p><button class="primary">Upload and read</button></p>
   </form>
 </section>
 
@@ -30,7 +30,7 @@
     <label>The recipe text
       <textarea name="text" rows="8" required>
 {{ text }}</textarea></label>
-    <p><button class="button">Read this text</button></p>
+    <p><button>Read this text</button></p>
   </form>
 </section>
 
@@ -39,7 +39,7 @@
   <form method="post" action="/recipes/from-url" class="upload fromurl">
     <label class="grow">Web address
       <input type="text" name="url" inputmode="url" placeholder="https://…" required></label>
-    <button class="button small">Read the page</button>
+    <button>Read the page</button>
   </form>
   <p class="muted hint">The wiki downloads the page once. If the page publishes recipe data, the form is filled in from that and nothing is sent to Claude. If not, the page's text is sent to Claude and comes back as a draft to check.</p>
 </section>

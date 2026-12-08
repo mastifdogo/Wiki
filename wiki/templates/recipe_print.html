@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ recipe.title }}</title>
 <link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/wiki.css">
+<script src="/static/theme.js"></script>
 <script src="/static/scale.js" defer></script>
 <script src="/static/recipe.js" defer></script>
 </head>
 <body class="printview">
 <main>
-<p class="noprint actions"><button type="button" class="button" id="print-now">Print</button> <a href="/r/{{ row.slug }}">Back to the recipe</a></p>
+<p class="noprint actions"><button type="button" class="primary" id="print-now">Print</button> <a href="/r/{{ row.slug }}">Back to the recipe</a></p>
 <h1>{{ recipe.title }}</h1>
 <div id="recipe" data-id="{{ row.id }}" data-slug="{{ row.slug }}" data-unmarked="{{ 1 if vm.unmarked else 0 }}" data-from-url="1">
 <p class="scaled-note" id="scaled-note" hidden></p>
