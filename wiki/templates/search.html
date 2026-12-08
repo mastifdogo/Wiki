@@ -18,5 +18,16 @@
   </ul>
   {% else %}<p class="muted">No page matches.</p>{% endif %}
 </section>
+<section aria-labelledby="g-recipes">
+  <h2 id="g-recipes">Recipes</h2>
+  {% if recipe_results %}
+  <ul class="results">
+    {% for r in recipe_results %}
+    <li><a href="/r/{{ r.slug }}">{{ r.title }}</a>
+      <p>{{ r.snippet_html|safe }}</p></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No recipe matches.</p>{% endif %}
+</section>
 {% endif %}
 {% endblock %}

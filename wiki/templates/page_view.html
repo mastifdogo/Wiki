@@ -14,7 +14,7 @@
   {% if tags %}<p class="tags">{% for t in tags %}<a class="tag" href="/tag/{{ t|urlencode }}">{{ t }}</a>{% endfor %}</p>{% endif %}
   <section aria-labelledby="bl">
     <h2 id="bl">Pages that link here</h2>
-    {% if backlinks %}<ul class="plain">{% for b in backlinks %}<li><a href="/p/{{ b.slug }}">{{ b.title }}</a></li>{% endfor %}</ul>
+    {% if backlinks %}<ul class="plain">{% for b in backlinks %}<li><a href="{{ b.url }}">{{ b.title }}</a>{% if b.kind == "recipe" %} <span class="muted">recipe</span>{% endif %}</li>{% endfor %}</ul>
     {% else %}<p class="muted">None yet.</p>{% endif %}
   </section>
   <p class="muted">Revision {{ page.rev_no }}, saved {{ page.updated_at[:16]|replace('T', ' ') }} UTC</p>

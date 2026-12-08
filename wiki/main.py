@@ -8,16 +8,15 @@ from urllib.parse import quote
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
-from . import __version__, attachments, auth, fetch, pages
+from . import attachments, auth, fetch, links, pages
 from .config import get_settings
 from .db import connect, get_db
 from .markdown import slugify
+from .recipes import store as recipe_store
+from .recipes.routes import router as recipes_router
+from .web import HERE, page_html
 
-HERE = Path(__file__).parent
-templates = Jinja2Templates(directory=str(HERE / "templates"))
-templates.env.globals["version"] = __version__
 
 OPEN_PATHS = ("/login", "/static/", "/healthz")
 CSP = ("default-src 'self'; img-src 'self' data: blob:; object-src 'none'; "
@@ -58,16 +57,13 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(router)
+    app.include_router(recipes_router)
     return app
 
 
 from fastapi import APIRouter  # noqa: E402
 
 router = APIRouter()
-
-
-def page_html(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
-    return templates.TemplateResponse(request, name, ctx, status_code=status)
 
 
 def safe_next(target: str | None) -> str:
@@ -350,7 +346,7 @@ def page_list(request: Request, con: sqlite3.Connection = Depends(get_db)):
 
 @router.get("/wanted")
 def wanted(request: Request, con: sqlite3.Connection = Depends(get_db)):
-    return page_html(request, "wanted.html", wanted=pages.wanted(con))
+    return page_html(request, "wanted.html", wanted=links.wanted(con))
 
 
 @router.get("/tags")
@@ -370,8 +366,10 @@ def tag_view(request: Request, tag: str, con: sqlite3.Connection = Depends(get_d
 
 @router.get("/search")
 def search(request: Request, q: str = "", con: sqlite3.Connection = Depends(get_db)):
+    has_q = bool(q.strip())
     return page_html(request, "search.html", q=q,
-                     page_results=pages.search(con, q) if q.strip() else [])
+                     page_results=pages.search(con, q) if has_q else [],
+                     recipe_results=recipe_store.search(con, q) if has_q else [])
 
 
 app = create_app()

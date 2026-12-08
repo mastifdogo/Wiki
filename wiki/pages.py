@@ -6,9 +6,9 @@ import re
 import sqlite3
 from html import escape
 
-from . import markdown
+from . import links, markdown
 from .db import now
-from .markdown import WikiLink, slugify
+from .markdown import slugify
 
 
 class PageError(Exception):
@@ -97,7 +97,7 @@ def save(con: sqlite3.Connection, *, page_id: int | None, title: str, body: str,
         con.execute("DELETE FROM page_tags WHERE page_id = ?", (page_id,))
         con.executemany("INSERT INTO page_tags (page_id, tag) VALUES (?, ?)",
                         [(page_id, tag) for tag in tags])
-        set_links(con, "page", page_id, markdown.extract_links(body))
+        links.set_links(con, "page", page_id, markdown.extract_links(body))
         con.execute("DELETE FROM pages_fts WHERE rowid = ?", (page_id,))
         con.execute("INSERT INTO pages_fts (rowid, title, body, tags) VALUES (?, ?, ?, ?)",
                     (page_id, title, body, " ".join(tags)))
@@ -128,57 +128,12 @@ def delete(con: sqlite3.Connection, page: sqlite3.Row) -> list[str]:
     return files
 
 
-def set_links(con: sqlite3.Connection, src_kind: str, src_id: int,
-              links: list[WikiLink]) -> None:
-    con.execute("DELETE FROM links WHERE src_kind = ? AND src_id = ?", (src_kind, src_id))
-    con.executemany(
-        "INSERT OR IGNORE INTO links (src_kind, src_id, target_kind, target_key, target_label)"
-        " VALUES (?, ?, ?, ?, ?)",
-        [(src_kind, src_id, l.kind, l.key, l.name) for l in links])
-
-
-def resolver(con: sqlite3.Connection):
-    """Turns [[Name]] into a link; missing pages get the 'wanted' style."""
-    def resolve(link: WikiLink):
-        if link.kind != "page":
-            return None  # recipes and documents arrive in later milestones
-        page = get(con, link.key) or redirect_target(con, link.key)
-        if page:
-            return f"/p/{page['slug']}", link.label or link.name, "wikilink"
-        from urllib.parse import quote
-        return (f"/new?title={quote(link.name)}", link.label or link.name,
-                "wikilink wanted")
-    return resolve
-
-
 def render(con: sqlite3.Connection, text: str) -> str:
-    return markdown.render(text, resolver(con))
+    return links.render(con, text)
 
 
-def backlinks(con: sqlite3.Connection, page: sqlite3.Row) -> list[sqlite3.Row]:
-    """Pages linking here, by the current name or any earlier one."""
-    return con.execute(
-        "SELECT DISTINCT p.slug, p.title FROM links l JOIN pages p ON p.id = l.src_id"
-        " WHERE l.src_kind = 'page' AND l.target_kind = 'page' AND p.id != ?"
-        " AND (l.target_key = ? OR l.target_key IN"
-        "      (SELECT slug FROM redirects WHERE page_id = ?))"
-        " ORDER BY p.title COLLATE NOCASE",
-        (page["id"], page["slug"], page["id"])).fetchall()
-
-
-def wanted(con: sqlite3.Connection) -> list[dict]:
-    rows = con.execute(
-        "SELECT l.target_key, l.target_label, p.slug, p.title FROM links l"
-        " JOIN pages p ON p.id = l.src_id AND l.src_kind = 'page'"
-        " WHERE l.target_kind = 'page'"
-        " AND l.target_key NOT IN (SELECT slug FROM pages)"
-        " AND l.target_key NOT IN (SELECT slug FROM redirects)"
-        " ORDER BY l.target_label COLLATE NOCASE, p.title COLLATE NOCASE").fetchall()
-    out: dict[str, dict] = {}
-    for r in rows:
-        item = out.setdefault(r["target_key"], {"name": r["target_label"], "from": []})
-        item["from"].append({"slug": r["slug"], "title": r["title"]})
-    return sorted(out.values(), key=lambda w: (-len(w["from"]), w["name"].casefold()))
+def backlinks(con: sqlite3.Connection, page: sqlite3.Row) -> list[dict]:
+    return links.backlinks(con, "page", page)
 
 
 def revisions(con: sqlite3.Connection, page_id: int) -> list[sqlite3.Row]:

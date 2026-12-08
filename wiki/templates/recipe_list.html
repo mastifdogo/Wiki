@@ -1,0 +1,23 @@
+{% set section = "recipes" %}
+{% extends "base.html" %}
+{% block title %}Recipes · Wiki{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Recipes{% if tag %} <span class="muted">tagged {{ tag }}</span>{% endif %}</h1>
+  <div class="actions">
+    <a class="button" href="/recipes/new">New recipe</a>
+    {% if recipes and not tag %}<a href="/recipes/export.zip">Download all as Markdown</a>{% endif %}
+  </div>
+</div>
+{% if tags %}<p class="tags">{% if tag %}<a class="tag" href="/recipes">all</a>{% endif %}{% for t in tags %}<a class="tag"{% if t.tag == tag %} aria-current="true"{% endif %} href="/recipes?tag={{ t.tag|urlencode }}">{{ t.tag }} <span class="muted">{{ t.n }}</span></a>{% endfor %}</p>{% endif %}
+{% if recipes %}
+<ul class="cards">
+  {% for r in recipes %}
+  <li><a href="/r/{{ r.slug }}">{{ r.title }}</a>
+    {% if r.makes %}<span class="muted">{{ r.makes }}</span>{% endif %}
+    {% if r.description %}<p>{{ r.description }}</p>{% endif %}</li>
+  {% endfor %}
+</ul>
+{% elif tag %}<p>No recipe has this tag.</p>
+{% else %}<p>No recipes yet. <a href="/recipes/new">Type the first one in.</a></p>{% endif %}
+{% endblock %}

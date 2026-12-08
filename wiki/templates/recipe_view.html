@@ -1,0 +1,42 @@
+{% set section = "recipes" %}
+{% extends "base.html" %}
+{% block title %}{{ recipe.title }} · Recipes{% endblock %}
+{% block head %}<script src="/static/scale.js" defer></script><script src="/static/recipe.js" defer></script>{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>{{ recipe.title }}</h1>
+  <div class="actions">
+    <a class="button" href="/r/{{ row.slug }}/edit">Edit</a>
+    <a href="/r/{{ row.slug }}/history">History</a>
+  </div>
+</div>
+<div id="recipe" data-id="{{ row.id }}" data-slug="{{ row.slug }}" data-unmarked="{{ 1 if vm.unmarked else 0 }}">
+{% set scaler %}
+<div class="scaler" role="group" aria-labelledby="scale-h">
+  <label id="scale-h" for="scale-range">Scale this recipe</label>
+  <div class="scale-grid">
+    <button type="button" class="round" id="scale-minus" aria-label="Smaller by a quarter">−</button>
+    <input type="range" id="scale-range" min="0.25" max="4" step="0.25" value="1">
+    <button type="button" class="round" id="scale-plus" aria-label="Larger by a quarter">+</button>
+    <output id="scale-out" for="scale-range" aria-live="polite">1×{% if vm.yield_text %} · {{ vm.yield_text }} {{ recipe.yield_label }}{% endif %}</output>
+    <button type="button" class="link" id="scale-reset" hidden>Back to 1×</button>
+  </div>
+</div>
+{% endset %}
+{% include "_recipe_body_with_scaler.html" %}
+</div>
+<footer class="pagefoot">
+  <p class="actions wrap">
+    <a id="print-link" href="/r/{{ row.slug }}/print">Print view</a>
+    <a id="md-link" href="/r/{{ row.slug }}/export.md">Download as Markdown</a>
+    <span class="muted" id="export-note" hidden></span>
+  </p>
+  {% if recipe.tags %}<p class="tags">{% for t in recipe.tags %}<a class="tag" href="/recipes?tag={{ t|urlencode }}">{{ t }}</a>{% endfor %}</p>{% endif %}
+  <section aria-labelledby="bl">
+    <h2 id="bl">Pages that link here</h2>
+    {% if backlinks %}<ul class="plain">{% for b in backlinks %}<li><a href="{{ b.url }}">{{ b.title }}</a>{% if b.kind == "recipe" %} <span class="muted">recipe</span>{% endif %}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">None yet. Link to this recipe from a page with <code>[[recipe:{{ recipe.title }}]]</code>.</p>{% endif %}
+  </section>
+  <p class="muted">Revision {{ row.rev_no }}, saved {{ row.updated_at[:16]|replace('T', ' ') }} UTC</p>
+</footer>
+{% endblock %}

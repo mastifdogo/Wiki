@@ -6,7 +6,7 @@
 <p class="error">This cannot be undone from the wiki. It removes the page, all {{ revisions }} revision{{ '' if revisions == 1 else 's' }} of its history{% if files %}, its {{ files }} attached image{{ '' if files == 1 else 's' }}{% endif %} and any old names that redirect to it.</p>
 {% if backlinks %}
 <p>These pages link to it. Their links will stay as written and show as missing:</p>
-<ul class="plain">{% for b in backlinks %}<li><a href="/p/{{ b.slug }}">{{ b.title }}</a></li>{% endfor %}</ul>
+<ul class="plain">{% for b in backlinks %}<li><a href="{{ b.url }}">{{ b.title }}</a>{% if b.kind == "recipe" %} <span class="muted">recipe</span>{% endif %}</li>{% endfor %}</ul>
 {% endif %}
 <form method="post" action="/p/{{ page.slug }}/delete" class="actions">
   <button class="button danger">Delete page</button>

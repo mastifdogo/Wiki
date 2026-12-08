@@ -1,0 +1,36 @@
+{# The recipe itself: used by the recipe page, an old revision and the print view. #}
+{% if vm.description_html %}<div class="prose lead">{{ vm.description_html|safe }}</div>{% endif %}
+<dl class="facts">
+  {% if recipe.yield_amount or recipe.yield_label %}<div><dt>Makes</dt><dd>{% if vm.yield_q %}<span id="yield-amount" data-yield='{{ vm.yield_q|tojson }}'>{{ vm.yield_text }}</span> {% endif %}<span id="yield-label">{{ recipe.yield_label }}</span></dd></div>{% endif %}
+  {% if vm.prep %}<div><dt>Prep</dt><dd>{{ vm.prep }}</dd></div>{% endif %}
+  {% if vm.cook %}<div><dt>Cook</dt><dd>{{ vm.cook }}</dd></div>{% endif %}
+  {% if vm.total %}<div><dt>Total</dt><dd>{{ vm.total }}</dd></div>{% endif %}
+</dl>
+{{ scaler }}
+<div class="recipe-cols">
+<section class="ingredients" aria-labelledby="ing-h">
+  <h2 id="ing-h">Ingredients</h2>
+  {% for g in vm.groups %}
+  {% if g.name %}<h3>{{ g.name }}</h3>{% endif %}
+  <ul>
+    {% for i in g.ingredients %}
+    <li>{% if i.q %}<span class="qty" data-q='{{ i.q|tojson }}' data-unit="{{ i.unit }}" data-scales="{{ 1 if i.scales else 0 }}">{{ i.amount }}</span> {% elif i.unit %}<span class="qty">{{ i.unit }}</span> {% endif %}<span class="item">{{ i.item }}</span>{% if i.note %}<span class="prep">, {{ i.note }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No ingredients listed.</p>
+  {% endfor %}
+</section>
+<section class="steps" aria-labelledby="steps-h">
+  <h2 id="steps-h">Steps</h2>
+  <p class="notice steps-note" id="steps-note" hidden>Amounts in the steps are for the original size.</p>
+  {% if vm.steps %}
+  <ol>
+    {% for pieces in vm.steps %}
+    <li>{% for p in pieces %}{% if p.q %}<span class="qty" data-q='{{ p.q|tojson }}' data-unit="{{ p.unit }}" data-scales="{{ 1 if p.scales else 0 }}">{{ p.amount }}</span>{% else %}{{ p.text }}{% endif %}{% endfor %}</li>
+    {% endfor %}
+  </ol>
+  {% else %}<p class="muted">No steps written.</p>{% endif %}
+</section>
+</div>
+{% if vm.notes_html %}<section aria-labelledby="notes-h"><h2 id="notes-h">Notes</h2><div class="prose">{{ vm.notes_html|safe }}</div></section>{% endif %}
+{% if recipe.source %}<p class="muted">Source: {{ recipe.source }}</p>{% endif %}

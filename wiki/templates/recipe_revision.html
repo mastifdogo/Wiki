@@ -1,0 +1,17 @@
+{% set section = "recipes" %}
+{% extends "base.html" %}
+{% block title %}{{ row.title }}, revision {{ rev.rev_no }} · Recipes{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/r/{{ row.slug }}">{{ row.title }}</a> / <a href="/r/{{ row.slug }}/history">History</a></p>
+<div class="titlebar">
+  <h1>{{ rev.title }} <span class="muted">revision {{ rev.rev_no }}</span></h1>
+  {% if rev.rev_no != row.rev_no %}
+  <form method="post" action="/r/{{ row.slug }}/restore/{{ rev.rev_no }}" class="actions">
+    <button class="button">Restore this revision</button>
+  </form>
+  {% endif %}
+</div>
+<p class="notice">{% if rev.rev_no == row.rev_no %}This is the current revision.{% else %}An old revision, saved {{ rev.created_at[:16]|replace('T', ' ') }} UTC. Restoring it brings it back as a new revision; nothing is lost and the recipe keeps its current name.{% endif %}</p>
+{% include "_recipe_body.html" %}
+{% if recipe.tags %}<p class="muted">Tags: {{ recipe.tags|join(", ") }}</p>{% endif %}
+{% endblock %}

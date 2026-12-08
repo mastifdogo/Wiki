@@ -14,10 +14,12 @@
 <header class="top">
   <a class="brand" href="/">Wiki</a>
   <nav aria-label="Main">
-    <a href="/pages">Pages</a>
+    <a href="/pages"{% if section|default("pages") == "pages" %} aria-current="page"{% endif %}>Pages</a>
+    <a href="/recipes"{% if section|default("pages") == "recipes" %} aria-current="page"{% endif %}>Recipes</a>
     <a href="/tags">Tags</a>
     <a href="/wanted">Wanted</a>
-    <a class="button small" href="/new">New page</a>
+    {% if section|default("pages") == "recipes" %}<a class="button small" href="/recipes/new">New recipe</a>
+    {% else %}<a class="button small" href="/new">New page</a>{% endif %}
   </nav>
   <form class="search" action="/search" role="search">
     <input type="search" name="q" value="{{ q|default('') }}" placeholder="Search" aria-label="Search">

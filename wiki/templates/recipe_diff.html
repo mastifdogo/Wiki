@@ -1,0 +1,14 @@
+{% set section = "recipes" %}
+{% extends "base.html" %}
+{% block title %}Changes to {{ row.title }} · Recipes{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/r/{{ row.slug }}">{{ row.title }}</a> / <a href="/r/{{ row.slug }}/history">History</a></p>
+<h1>Revision {{ a.rev_no }} → {{ b.rev_no }}</h1>
+{% if rows %}
+<div class="diff" role="table" aria-label="Changes">
+{% for kind, line in rows %}<div class="{{ kind }}"><span class="sign" aria-hidden="true">{{ {'add': '+', 'del': '−', 'hunk': '', 'ctx': ''}[kind] }}</span><span class="sr">{{ {'add': 'Added: ', 'del': 'Removed: ', 'hunk': '', 'ctx': ''}[kind] }}</span>{{ line }}</div>
+{% endfor %}
+</div>
+{% else %}<p>These two revisions read the same.</p>{% endif %}
+<p><a href="/r/{{ row.slug }}/rev/{{ a.rev_no }}">View revision {{ a.rev_no }}</a> · <a href="/r/{{ row.slug }}/rev/{{ b.rev_no }}">View revision {{ b.rev_no }}</a></p>
+{% endblock %}

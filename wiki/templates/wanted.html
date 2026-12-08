@@ -7,7 +7,7 @@
 <ul class="plain">
 {% for w in wanted %}
   <li><a class="wikilink wanted" href="/new?title={{ w.name|urlencode }}">{{ w.name }}</a>
-    <span class="muted">linked from {% for f in w.from %}<a href="/p/{{ f.slug }}">{{ f.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span></li>
+    <span class="muted">linked from {% for f in w.from %}<a href="{{ f.url }}">{{ f.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span></li>
 {% endfor %}
 </ul>
 {% else %}<p>Nothing is missing.</p>{% endif %}

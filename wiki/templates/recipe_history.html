@@ -1,0 +1,23 @@
+{% set section = "recipes" %}
+{% extends "base.html" %}
+{% block title %}History of {{ row.title }} · Recipes{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/r/{{ row.slug }}">{{ row.title }}</a></p>
+<h1>History</h1>
+<table class="list">
+  <thead><tr><th>Revision</th><th>Saved (UTC)</th><th>Note</th><th></th></tr></thead>
+  <tbody>
+  {% for r in revisions %}
+  <tr>
+    <td><a href="/r/{{ row.slug }}/rev/{{ r.rev_no }}">{{ r.rev_no }}</a>{% if r.rev_no == row.rev_no %} <span class="muted">(current)</span>{% endif %}</td>
+    <td>{{ r.created_at[:16]|replace('T', ' ') }}</td>
+    <td>{{ r.comment }}{% if r.title != row.title %} <span class="muted">(named “{{ r.title }}”)</span>{% endif %}</td>
+    <td class="rowactions">
+      {% if r.rev_no > 1 %}<a href="/r/{{ row.slug }}/diff?a={{ r.rev_no - 1 }}&amp;b={{ r.rev_no }}">Changes</a>{% endif %}
+      {% if r.rev_no != row.rev_no %}<a href="/r/{{ row.slug }}/diff?a={{ r.rev_no }}&amp;b={{ row.rev_no }}">Compare with current</a>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
