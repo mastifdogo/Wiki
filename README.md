@@ -198,7 +198,7 @@ fetches a page over HTTPS.
 
 A release is made by the Release workflow (run it by hand with a tag such as
 `v1.2.3`, or push a branch named `release/v1.2.3` that points at a commit on
-the default branch). It runs the tests, builds the release file, and rebuilds
+`main`). It runs the tests, builds the release file, and rebuilds
 the container template when the middle number goes up or when asked
 (`release-template/v1.2.3`). This wiki is built for DocWiki API version 1.1.
 

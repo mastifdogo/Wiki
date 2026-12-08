@@ -31,7 +31,7 @@ on:
     # release-template/v1.2.3 to rebuild the LXC template as well. For where a
     # tag cannot be pushed and the workflow cannot be run (a Claude cloud
     # session can push branches only). The branch must point at a commit that
-    # is on the default branch; the workflow deletes it when it is done.
+    # is on main; the workflow deletes it when it is done.
     branches: ['release/v*', 'release-template/v*']
   workflow_dispatch:
     inputs:
@@ -84,8 +84,13 @@ jobs:
           echo "Releasing $version from $GITHUB_REF at $GITHUB_SHA"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           if [[ "$GITHUB_REF" == refs/heads/release* ]]; then
-            # Only what is already on the default branch is released this way.
-            default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+            # Only what is already on main is released this way (on the
+            # default branch, where the repository has no main).
+            if gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .name >/dev/null 2>&1; then
+              default=main
+            else
+              default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+            fi
             where=$(gh api "repos/$GITHUB_REPOSITORY/compare/$default...$GITHUB_SHA" --jq .status)
             if [ "$where" != identical ] && [ "$where" != behind ]; then
               echo "::error::$GITHUB_REF_NAME points at a commit that is not on $default ($where). Push the work to $default first."
