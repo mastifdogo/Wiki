@@ -97,6 +97,8 @@ ul.plain li { padding: .2rem 0; }
 .files img { width: 4rem; height: 4rem; object-fit: cover; border-radius: 4px; border: 1px solid var(--line); }
 .files code { overflow-wrap: anywhere; flex: 1 1 14rem; }
 .upload { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem; }
+.upload { margin-top: .8rem; }
+.upload .grow { flex: 1 1 16rem; }
 .upload input { display: block; margin-top: .25rem; font: inherit; }
 
 table.list { border-collapse: collapse; width: 100%; }

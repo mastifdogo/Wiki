@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from . import __version__, attachments, auth, pages
+from . import __version__, attachments, auth, fetch, pages
 from .config import get_settings
 from .db import connect, get_db
 from .markdown import slugify
@@ -295,6 +295,22 @@ async def attachment_add(request: Request, slug: str, file: UploadFile = File(..
     except attachments.AttachmentError as e:
         error = str(e)
     # Always 200: htmx does not show the body of an error answer.
+    return page_html(request, "_attachments.html", page=page,
+                     files=attachments.for_page(con, page["id"]), file_error=error)
+
+
+@router.post("/p/{slug}/attachments/fetch")
+def attachment_fetch(request: Request, slug: str, url: str = Form(""),
+                     con: sqlite3.Connection = Depends(get_db)):
+    """Download an image from the web once and keep it as an attachment."""
+    page = find_page(con, slug)
+    error = ""
+    url = url.strip()
+    try:
+        data, name = fetch.fetch_image(url, attachments.MAX_BYTES)
+        attachments.add(con, page["id"], name, data, source_url=url)
+    except (fetch.FetchError, attachments.AttachmentError) as e:
+        error = str(e)
     return page_html(request, "_attachments.html", page=page,
                      files=attachments.for_page(con, page["id"]), file_error=error)
 

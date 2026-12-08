@@ -27,7 +27,8 @@ def safe_name(name: str, ext: str) -> str:
     return stem[:80] + ext
 
 
-def add(con: sqlite3.Connection, page_id: int, filename: str, data: bytes) -> sqlite3.Row:
+def add(con: sqlite3.Connection, page_id: int, filename: str, data: bytes,
+        source_url: str = "") -> sqlite3.Row:
     if len(data) > MAX_BYTES:
         raise AttachmentError("That file is larger than 20 MB.")
     try:
@@ -44,9 +45,10 @@ def add(con: sqlite3.Connection, page_id: int, filename: str, data: bytes) -> sq
     stored = secrets.token_hex(16) + ext
     (folder / stored).write_bytes(data)
     cur = con.execute(
-        "INSERT INTO attachments (page_id, filename, stored_name, media_type, size_bytes, created_at)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        (page_id, safe_name(filename or "image", ext), stored, media_type, len(data), now()))
+        "INSERT INTO attachments (page_id, filename, stored_name, media_type, size_bytes,"
+        " created_at, source_url) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (page_id, safe_name(filename or "image", ext), stored, media_type, len(data), now(),
+         source_url))
     con.commit()
     return get(con, cur.lastrowid)
 

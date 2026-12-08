@@ -7,8 +7,9 @@
     {% set url = "/media/attachments/%d/%s"|format(f.id, f.filename) %}
     <li>
       <img src="{{ url }}" alt="" loading="lazy">
-      <code>![]({{ url }})</code>
-      <button type="button" class="button small" data-insert="![]({{ url }})">Insert</button>
+      {% if f.source_url %}{% set md = "[![](%s)](<%s>)"|format(url, f.source_url) %}{% else %}{% set md = "![](%s)"|format(url) %}{% endif %}
+      <code>{{ md }}</code>
+      <button type="button" class="button small" data-insert="{{ md }}">Insert</button>
       <form hx-post="/attachments/{{ f.id }}/delete" hx-target="#attachments" hx-swap="outerHTML"
             hx-confirm="Delete {{ f.filename }}? Pages that show it will lose the image.">
         <button class="link danger">Delete</button></form>
@@ -22,4 +23,11 @@
       <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" required></label>
     <button class="button small">Upload</button>
   </form>
+  <form hx-post="/p/{{ page.slug }}/attachments/fetch" hx-target="#attachments" hx-swap="outerHTML"
+        hx-disabled-elt="find button" class="upload">
+    <label class="grow">Or add one from a web address
+      <input type="text" name="url" inputmode="url" placeholder="https://…" required></label>
+    <button class="button small">Download once</button>
+  </form>
+  <p class="muted hint">The picture is downloaded now and kept here. On the page it is shown from this copy; clicking it opens the original address.</p>
 </section>
