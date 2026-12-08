@@ -2,27 +2,6 @@
 {% extends "base.html" %}
 {% block title %}{% if row %}Edit {{ row.title }}{% else %}New recipe{% endif %} · Recipes{% endblock %}
 {% block head %}<script src="/static/recipe-form.js" defer></script>{% endblock %}
-{% macro ing_row(r, g) %}
-<div class="ing-row">
-  <input type="hidden" name="ing_group" value="{{ g }}">
-  <label>Amount<input type="text" name="ing_qty" value="{{ r.qty }}" inputmode="text" autocomplete="off"></label>
-  <label>Unit<input type="text" name="ing_unit" value="{{ r.unit }}" autocomplete="off" autocapitalize="none"></label>
-  <label class="wide">Ingredient<input type="text" name="ing_item" value="{{ r.item }}" autocomplete="off"></label>
-  <label class="wide">Preparation<input type="text" name="ing_note" value="{{ r.note }}" autocomplete="off"></label>
-  <label>When scaled<select name="ing_scales"><option value="1"{% if r.scales %} selected{% endif %}>Scales</option><option value="0"{% if not r.scales %} selected{% endif %}>Stays as written</option></select></label>
-  <button type="button" class="link danger" data-remove-row aria-label="Remove this ingredient">Remove</button>
-</div>
-{% endmacro %}
-{% macro group(g, index) %}
-<fieldset class="ing-group">
-  <legend>Ingredients</legend>
-  <label class="group-name">Group name (optional, such as “For the sauce”)
-    <input type="text" name="group_name" value="{{ g.name }}" autocomplete="off"></label>
-  <div class="ing-rows">{% for r in g.rows %}{{ ing_row(r, index) }}{% endfor %}</div>
-  <p class="actions"><button type="button" class="button small" data-add-row>Add ingredient</button>
-    <button type="button" class="link danger" data-remove-group>Remove this group</button></p>
-</fieldset>
-{% endmacro %}
 {% block main %}
 <h1>{% if row %}Edit recipe{% else %}New recipe{% endif %}</h1>
 {% if errors %}<div class="error" role="alert"><p>Not saved yet:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
@@ -33,39 +12,17 @@
     <input type="text" name="url" inputmode="url" placeholder="https://…" value="{{ url|default('') }}" required></label>
   <button class="button small">Read the page</button>
 </form>
-<p class="muted hint">The wiki downloads the page once and fills in the form from the recipe data the page publishes. Only public web addresses work.</p>
+<p class="muted hint">The wiki downloads the page once and fills in the form from the recipe data the page publishes. If the page publishes none, its text is sent to Anthropic's Claude API to be read and comes back as a draft to check. Only public web addresses work.</p>
 {% endif %}
 <form method="post" action="/recipes/save" id="recipe-form" class="editor">
   <input type="hidden" name="recipe_id" value="{{ row.id if row else '' }}">
   <input type="hidden" name="base_rev" value="{{ base_rev }}">
-  <label>Title<input type="text" name="title" value="{{ form.title }}" required maxlength="200"></label>
-  <label>Description (optional)<textarea name="description" rows="2">
-{{ form.description }}</textarea></label>
-  <div class="fieldrow">
-    <label>Makes<input type="text" name="yield_amount" value="{{ form.yield_amount }}" placeholder="4" autocomplete="off"></label>
-    <label class="wide">of what<input type="text" name="yield_label" value="{{ form.yield_label }}" placeholder="servings" autocomplete="off" autocapitalize="none"></label>
-    <label>Prep (minutes)<input type="text" name="prep_minutes" value="{{ form.prep_minutes }}" inputmode="numeric" autocomplete="off"></label>
-    <label>Cook (minutes)<input type="text" name="cook_minutes" value="{{ form.cook_minutes }}" inputmode="numeric" autocomplete="off"></label>
-  </div>
-  <div id="groups">{% for g in form.groups %}{{ group(g, loop.index0) }}{% endfor %}</div>
-  <p><button type="button" class="button small" id="add-group">Add another group of ingredients</button></p>
-  <p class="muted hint">Amounts are kept exactly: write 1 1/2, ¾, 0.5 or a range like 2-3. Leave the amount empty for “salt, to taste”. Choose “Stays as written” for things that must not change with the size, such as a pan size.</p>
-  <label>Steps, one per line
-    <textarea name="steps" rows="10">
-{{ form.steps }}</textarea></label>
-  <p class="muted hint">They are numbered for you. To make an amount inside a step follow the slider, wrap it: <code>add {% raw %}{{2 cups|stock}}{% endraw %}</code>, the amount, then the ingredient it belongs to.</p>
-  <label>Notes (optional, Markdown; <code>[[Page]]</code> links work)
-    <textarea name="notes" rows="4">
-{{ form.notes }}</textarea></label>
-  <label>Source (optional)<input type="text" name="source" value="{{ form.source }}" maxlength="500"></label>
-  <label>Tags (separated by commas)<input type="text" name="tags" value="{{ form.tags }}" autocapitalize="none"></label>
+{% include "_recipe_fields.html" %}
   <label>What changed (optional)<input type="text" name="comment" value="{{ form.comment }}" maxlength="200"></label>
   <div class="actions">
     <button class="button">Save</button>
     <a href="{% if row %}/r/{{ row.slug }}{% else %}/recipes{% endif %}">Cancel</a>
   </div>
 </form>
-<template id="row-template">{{ ing_row({"qty": "", "unit": "", "item": "", "note": "", "scales": true}, 0) }}</template>
-<template id="group-template">{{ group({"name": "", "rows": [{"qty": "", "unit": "", "item": "", "note": "", "scales": true}]}, 0) }}</template>
 {% if row %}<p class="deletelink"><a class="danger" href="/r/{{ row.slug }}/delete">Delete this recipe…</a></p>{% endif %}
 {% endblock %}

@@ -1,0 +1,21 @@
+{% set section = "recipes" %}
+{% extends "base.html" %}
+{% block title %}Drafts and imports · Recipes{% endblock %}
+{% block main %}
+<div class="titlebar">
+  <h1>Drafts and imports</h1>
+  <div class="actions"><a class="button" href="/recipes/import">Import a recipe</a></div>
+</div>
+<p class="muted">Nothing here is a recipe yet. Drafts do not show in the recipe list, search or links until you accept them.</p>
+{% if items %}
+<ul class="cards imports">
+  {% for it in items %}
+  <li>{% if it.photo %}<img src="/media/recipe-photos/{{ it.photo.id }}" alt="" loading="lazy">{% endif %}
+    <div><a href="/recipes/import/{{ it.imp.id }}">{{ it.title or ("Import " ~ it.imp.id) }}</a>
+    <span class="badge {{ it.imp.status }}">{% if it.imp.status == "ready" %}{{ "Draft to check" if it.imp.result_json else "Typed draft" }}{% elif it.imp.status == "failed" %}Could not be read{% elif it.imp.status == "waiting" %}Waiting{% else %}Being read{% endif %}</span>
+    <p class="muted">{% if it.photos %}{{ it.photos }} photo{{ '' if it.photos == 1 else 's' }}{% elif it.imp.kind == "web" %}web page{% else %}pasted text{% endif %} · {{ it.imp.created_at[:16]|replace('T', ' ') }} UTC{% if it.imp.status == "waiting" %} · {{ it.imp.wait_reason }}{% endif %}</p></div></li>
+  {% endfor %}
+</ul>
+{% else %}<p>Nothing is waiting. <a href="/recipes/import">Import a recipe.</a></p>{% endif %}
+{% include "_import_budget.html" %}
+{% endblock %}

@@ -1,0 +1,47 @@
+{% set section = "recipes" %}
+{% extends "base.html" %}
+{% block title %}Check the draft · Recipes{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block head %}<script src="/static/recipe-form.js" defer></script>{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/recipes/imports">Drafts and imports</a></p>
+<h1>{% if by_claude %}Check this draft{% else %}Type it in by hand{% endif %}</h1>
+{% if errors %}<div class="error" role="alert"><p>Not accepted yet:</p><ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>{% endif %}
+{% if saved %}<p class="notice" role="status">Draft saved. It is still not a recipe.</p>{% endif %}
+{% if imp.status == "failed" %}
+<div class="error">
+  <p><strong>This could not be read.</strong> {{ imp.error }}</p>
+  <p>{% if photos %}The photos are kept. {% endif %}You can try again, or type the recipe into the form{% if photos %} beside the photos{% endif %}.</p>
+  <form method="post" action="/recipes/import/{{ imp.id }}/retry"><button class="button small">Try reading again</button></form>
+</div>
+{% elif by_claude %}
+<div class="notice">
+  <p><span class="badge ready">Read by Claude, unchecked</span> Compare every amount with the original before accepting. Claude can misread a 1/2 as a 1/3.</p>
+  {% if checks %}<p><strong>{{ checks|length }} thing{{ '' if checks|length == 1 else 's' }} to check</strong>, outlined in the form:</p>
+  <ul>{% for c in checks %}<li>{{ c }}</li>{% endfor %}</ul>
+  {% else %}<p>Nothing was marked unreadable. Still compare the amounts.</p>{% endif %}
+</div>
+{% endif %}
+<div class="review">
+  <section class="original" aria-labelledby="orig-h">
+    <h2 id="orig-h">The original</h2>
+    {% if photos %}
+    {% for p in photos %}<a href="/media/recipe-photos/{{ p.id }}" target="_blank" rel="noopener"><img src="/media/recipe-photos/{{ p.id }}" alt="Photo {{ loop.index }} of {{ photos|length }} of the original recipe" loading="lazy"></a>{% endfor %}
+    {% for o in originals %}<p><a href="/media/recipe-photos/{{ o.id }}">Download the PDF as uploaded</a></p>{% endfor %}
+    {% else %}
+    {% if imp.source_url %}<p class="muted">Text of <a href="{{ imp.source_url }}" rel="noopener noreferrer" target="_blank">{{ imp.source_url }}</a></p>{% endif %}
+    <pre class="sourcetext">{{ imp.source_text }}</pre>
+    {% endif %}
+  </section>
+  <form method="post" action="/recipes/import/{{ imp.id }}/save" id="recipe-form" class="editor">
+{% include "_recipe_fields.html" %}
+    <div class="actions wrap">
+      <button class="button" name="action" value="accept">Accept and publish</button>
+      <button class="button secondary" name="action" value="draft">Save draft</button>
+      <button class="link danger" form="discard-form">Discard{% if photos %} with its photos{% endif %}</button>
+    </div>
+  </form>
+</div>
+<form method="post" action="/recipes/import/{{ imp.id }}/discard" id="discard-form"></form>
+{% if imp.model %}<p class="muted">Read with {{ imp.model }}, prompt {{ imp.prompt_version }}: {{ imp.input_tokens }} tokens in, {{ imp.output_tokens }} out, about ${{ "%.3f"|format(imp.cost_usd) }}.</p>{% endif %}
+{% endblock %}

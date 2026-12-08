@@ -1,0 +1,13 @@
+{% set section = "recipes" %}
+{% extends "base.html" %}
+{% block title %}Reading a recipe · Recipes{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/recipes/imports">Drafts and imports</a></p>
+<h1>Reading your recipe</h1>
+{% include "_import_status.html" %}
+{% if photos %}<ul class="thumbs">{% for p in photos %}<li><a href="/media/recipe-photos/{{ p.id }}"><img src="/media/recipe-photos/{{ p.id }}" alt="Photo {{ loop.index }} of the original" loading="lazy"></a></li>{% endfor %}</ul>
+{% elif imp.source_text %}<pre class="sourcetext">{{ imp.source_text }}</pre>{% endif %}
+<form method="post" action="/recipes/import/{{ imp.id }}/discard" class="actions">
+  <button class="link danger">Discard this import{% if photos %} and its photos{% endif %}</button>
+</form>
+{% endblock %}

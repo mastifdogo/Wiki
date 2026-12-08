@@ -5,3 +5,4 @@ Jinja2==3.1.6
 python-multipart==0.0.34
 markdown-it-py==4.3.0
 pillow==13.0.0
+anthropic==2.18.0

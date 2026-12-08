@@ -51,6 +51,12 @@ def cmd_serve(args) -> int:
     return 0
 
 
+def cmd_worker(args) -> int:
+    from . import worker
+    worker.main()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wiki", description="Personal wiki")
     parser.add_argument("--version", action="version", version=__version__)
@@ -71,6 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dev", action="store_true",
                    help="plain http on this machine: cookies without the Secure flag")
     p.set_defaults(fn=cmd_serve)
+
+    sub.add_parser("worker", help="run queued jobs (recipe reading)").set_defaults(fn=cmd_worker)
 
     args = parser.parse_args(argv)
     return args.fn(args)

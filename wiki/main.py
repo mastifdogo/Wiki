@@ -14,6 +14,7 @@ from .config import get_settings
 from .db import connect, get_db
 from .markdown import slugify
 from .recipes import store as recipe_store
+from .extract.routes import router as import_router
 from .recipes.routes import router as recipes_router
 from .web import HERE, page_html
 
@@ -57,6 +58,7 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(router)
+    app.include_router(import_router)
     app.include_router(recipes_router)
     return app
 

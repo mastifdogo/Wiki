@@ -10,7 +10,9 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
 from .. import fetch, links, webimport
+from ..config import get_settings
 from ..db import get_db
+from ..extract import imports
 from ..markdown import slugify
 from ..web import page_html
 from . import export, forms, store
@@ -80,7 +82,11 @@ def recipe_list(request: Request, tag: str = "", con: sqlite3.Connection = Depen
                         "description": r.description.split("\n")[0][:160],
                         "makes": (f"{format_frac(r.yield_amount)} " if r.yield_amount else "")
                         + r.yield_label})
-    return page_html(request, "recipe_list.html", recipes=recipes, tags=tags, tag=tag)
+    open_imports = con.execute(
+        "SELECT COUNT(*) FROM recipe_imports WHERE status IN"
+        " ('queued', 'waiting', 'reading', 'ready', 'failed')").fetchone()[0]
+    return page_html(request, "recipe_list.html", recipes=recipes, tags=tags, tag=tag,
+                     open_imports=open_imports)
 
 
 @router.get("/recipes/new")
@@ -93,21 +99,31 @@ def recipe_new(request: Request, title: str = "", con: sqlite3.Connection = Depe
 
 
 @router.post("/recipes/from-url")
-def recipe_from_url(request: Request, url: str = Form("")):
-    """Read a recipe from a web page into the form. Nothing is saved until Save."""
+def recipe_from_url(request: Request, url: str = Form(""),
+                    con: sqlite3.Connection = Depends(get_db)):
+    """Read a recipe from a web page into the form. Nothing is saved until Save.
+    A page with no recipe data goes to Claude as text and comes back as a draft."""
     form, errors, notice = forms.blank(), [], ""
     try:
         html, final = fetch.fetch_html(url)
         node = webimport.find_recipe(html)
         if node is None:
-            errors = ["That page does not publish its recipe in a form the wiki can read"
-                      " by itself. Nothing was imported."]
+            blocked = imports.blocked_reason(con, get_settings())
+            if blocked:
+                errors = ["That page does not publish its recipe in a form the wiki can read"
+                          " by itself, and it cannot be sent to Claude right now. "
+                          + blocked.replace("so this import is waiting", "so imports wait")
+                          + " Nothing was imported."]
+            else:
+                _title, text = webimport.page_from_html(html, final)
+                import_id = imports.create_from_text(con, text[:imports.MAX_TEXT], url=final)
+                return RedirectResponse(f"/recipes/import/{import_id}", 303)
         else:
             form = webimport.recipe_form(node, final)
             notice = (f"Read from {final}, from the recipe data the page publishes; nothing"
                       " was sent to Claude. Nothing is saved yet: check every amount against"
                       " the original, then press Save.")
-    except fetch.FetchError as e:
+    except (fetch.FetchError, imports.ImportError_) as e:
         errors = [str(e)]
     return page_html(request, "recipe_edit.html", row=None, form=form, base_rev=0,
                      errors=errors, notice=notice, url=url if errors else "")
@@ -160,7 +176,11 @@ def recipe_view(request: Request, slug: str, con: sqlite3.Connection = Depends(g
         return page_html(request, "recipe_missing.html", 404,
                          title=slug.replace("-", " ").capitalize())
     recipe = store.load(row)
-    return page_html(request, "recipe_view.html", row=row, recipe=recipe,
+    origin = None
+    if row["import_id"] and (imp := imports.get(con, row["import_id"])):
+        origin = {"imp": imp, "photos": imports.photos(con, imp["id"]),
+                  "originals": imports.photos(con, imp["id"], "original")}
+    return page_html(request, "recipe_view.html", row=row, recipe=recipe, origin=origin,
                      vm=view_model(con, recipe), backlinks=links.backlinks(con, "recipe", row))
 
 
@@ -255,5 +275,8 @@ def recipe_delete_confirm(request: Request, slug: str,
 
 @router.post("/r/{slug}/delete")
 def recipe_delete(slug: str, con: sqlite3.Connection = Depends(get_db)):
-    store.delete(con, find(con, slug))
+    row = find(con, slug)
+    store.delete(con, row)
+    if row["import_id"]:
+        imports.delete_import(con, row["import_id"])   # its photos go with it
     return RedirectResponse("/recipes", 303)

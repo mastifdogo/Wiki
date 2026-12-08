@@ -14,6 +14,7 @@ dependencies = [
     "python-multipart",
     "markdown-it-py",
     "pillow",
+    "anthropic",
 ]
 
 [project.optional-dependencies]
@@ -26,7 +27,7 @@ wiki = "wiki.cli:main"
 include = ["wiki*"]
 
 [tool.setuptools.package-data]
-wiki = ["migrations/*.sql", "templates/*.html", "static/**/*"]
+wiki = ["migrations/*.sql", "templates/*.html", "static/**/*", "extract/prompts/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

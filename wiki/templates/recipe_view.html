@@ -32,6 +32,15 @@
     <span class="muted" id="export-note" hidden></span>
   </p>
   {% if recipe.tags %}<p class="tags">{% for t in recipe.tags %}<a class="tag" href="/recipes?tag={{ t|urlencode }}">{{ t }}</a>{% endfor %}</p>{% endif %}
+  {% if origin %}
+  <section aria-labelledby="orig" class="original-photos">
+    <h2 id="orig">The original</h2>
+    {% if origin.photos %}<ul class="thumbs">{% for p in origin.photos %}<li><a href="/media/recipe-photos/{{ p.id }}"><img src="/media/recipe-photos/{{ p.id }}" alt="Photo {{ loop.index }} of the original recipe" loading="lazy"></a></li>{% endfor %}</ul>{% endif %}
+    {% for o in origin.originals %}<p><a href="/media/recipe-photos/{{ o.id }}">Download the PDF as uploaded</a></p>{% endfor %}
+    {% if origin.imp.source_text %}<details><summary>The text it was read from</summary><pre class="sourcetext">{{ origin.imp.source_text }}</pre></details>{% endif %}
+    <p class="muted">{% if origin.imp.result_json %}First read by Claude ({{ origin.imp.model }}, prompt {{ origin.imp.prompt_version }}, {{ origin.imp.input_tokens }} tokens in, {{ origin.imp.output_tokens }} out), then checked and accepted {{ origin.imp.updated_at[:10] }}.{% else %}Typed in by hand from the original.{% endif %}</p>
+  </section>
+  {% endif %}
   <section aria-labelledby="bl">
     <h2 id="bl">Pages that link here</h2>
     {% if backlinks %}<ul class="plain">{% for b in backlinks %}<li><a href="{{ b.url }}">{{ b.title }}</a>{% if b.kind == "recipe" %} <span class="muted">recipe</span>{% endif %}</li>{% endfor %}</ul>

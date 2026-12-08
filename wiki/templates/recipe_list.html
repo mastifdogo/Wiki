@@ -6,6 +6,8 @@
   <h1>Recipes{% if tag %} <span class="muted">tagged {{ tag }}</span>{% endif %}</h1>
   <div class="actions">
     <a class="button" href="/recipes/new">New recipe</a>
+    <a href="/recipes/import">Import</a>
+    {% if open_imports %}<a href="/recipes/imports">Drafts and imports ({{ open_imports }})</a>{% endif %}
     {% if recipes and not tag %}<a href="/recipes/export.zip">Download all as Markdown</a>{% endif %}
   </div>
 </div>
@@ -19,5 +21,5 @@
   {% endfor %}
 </ul>
 {% elif tag %}<p>No recipe has this tag.</p>
-{% else %}<p>No recipes yet. <a href="/recipes/new">Type the first one in.</a></p>{% endif %}
+{% else %}<p>No recipes yet. <a href="/recipes/new">Type the first one in</a>, or <a href="/recipes/import">import one from a photo</a>.</p>{% endif %}
 {% endblock %}

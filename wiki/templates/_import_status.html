@@ -1,0 +1,9 @@
+<div id="import-status" hx-get="/recipes/import/{{ imp.id }}/status" hx-trigger="every 3s" hx-swap="outerHTML">
+  <ol class="progress">
+    <li class="done">Uploaded</li>
+    <li class="{{ 'now' if imp.status in ('queued', 'reading') else 'held' }}">{% if imp.status == "waiting" %}Waiting{% elif imp.status == "queued" %}In the queue{% else %}Claude is reading it{% endif %}</li>
+    <li>Ready for you to check</li>
+  </ol>
+  {% if imp.status == "waiting" and imp.wait_reason %}<p class="error" role="status">{{ imp.wait_reason }}</p>
+  {% else %}<p class="muted" role="status">This usually takes under a minute. You can leave this page; the draft will be under “Drafts and imports”.</p>{% endif %}
+</div>
