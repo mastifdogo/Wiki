@@ -33,7 +33,7 @@ Read this spec, the repo, the skill and its pitfalls, then ask me up to 5 questi
 
 ## API contract
 - Paths, bodies and auth stay the same; only the scheme and port change. Set `servers` in `openapi.json` to `https://{host}/api/v1`. Add `tls` to the `/status` schema as above. Bump the API minor version and attach `openapi.json` to the release as before.
-- Update the docwiki-api skill text kept in this repo (`references/api.md`, and the "Plain HTTP" section of SKILL.md) and `docwiki_client.py`: base address is https, add `DOCWIKI_CA` (path to the root PEM) used together with the system store, and turn a certificate failure into its own error ("certificate not trusted: install DocWiki's root from /ca.crt and check its fingerprint"), separate from unreachable and 401. No option to skip verification anywhere.
+- Update the API docs and client in this repo (`references/api.md` or wherever the API reference lives, and `docwiki_client.py`), and write the replacement text for the docwiki-api skill's SKILL.md ("What you need from the user" address example and the "Plain HTTP" section) as `docs/skill-update.md` for me to apply, since the skill may not live in this repo. Changes: base address is https, add `DOCWIKI_CA` (path to the root PEM) used together with the system store, and turn a certificate failure into its own error ("certificate not trusted: install DocWiki's root from /ca.crt and check its fingerprint"), separate from unreachable and 401. No option to skip verification anywhere.
 
 ## Docs
 - Installing the root on Windows, macOS, Linux (Debian/Ubuntu and Fedora), iOS (install profile, then enable full trust) and Android (user CA; note that many apps ignore user CAs, browsers don't).

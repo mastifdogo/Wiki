@@ -58,7 +58,8 @@ Read this spec, both skills and the DMS OpenAPI file, ask me up to 5 questions t
 - Thumbnails and files are fetched by the wiki server and passed on to the browser, so the browser only ever talks to the wiki
 - One search box: results from wiki pages and from `GET /documents?q=…`, shown in two labelled groups
 - An "insert document" picker in the editor that searches the DMS
-- Send `User-Agent: docwiki-wiki/<version>`; use only `/api/v1` endpoints; a read-only token is enough unless a feature needs writes (say which if any)
+- Send `User-Agent: docwiki-wiki/<version>`; use only `/api/v1` endpoints. The wiki only reads, so it uses a read-only token (`docwiki api-token create wiki --read-only` on the DMS); never PATCH, upload, or call the DMS's `/ask` or `/summaries`
+- On 401 stop and show "token rejected" with no retries, so a bad token never trips the DMS's 429 lockout; cache that state until the settings change
 - If the DMS is unreachable or untrusted, pages still load and save, document links show "temporarily unavailable", and the status page says which error it is
 
 ## Claude API usage
@@ -88,7 +89,7 @@ pytest with the DMS mocked from `contracts/dms-openapi.json` **served over HTTPS
 2. DMS client with certificate trust, settings page, document links, combined search
 3. Ask page and draft pages with the spend cap
 4. LXC template with Caddy HTTPS, first boot, backups, doctor, export
-5. Release workflow and docs (`pct create`, `pct set <ctid> -mp0 /mnt/pve/nas/docs/backups/wiki,mp=/backup` before first start, nesting, Tailscale tun, adding the Tailscale name to `TLS_NAMES`, trusting both roots on my devices, adding the DMS URL, token and root certificate, adding the API key)
+5. Release workflow and docs (`pct create`, `pct set <ctid> -mp0 /mnt/pve/nas/docs/backups/wiki,mp=/backup` before first start, nesting, Tailscale tun, adding the Tailscale name to `TLS_NAMES`, trusting both roots on my devices, creating the read-only DMS token and adding it with the DMS URL and root certificate, adding the API key)
 
 ## Done means
 check-template.py passes, the release has its assets, and you state plainly what was tested and what wasn't, with a list of what I should check on the first real boot: the HTTPS page loads without a warning on a device that trusts the root (by name, by IP and by Tailscale name), the motd fingerprint matches the browser's, `/ca.crt` downloads over http, "test connection" to the DMS succeeds and shows a matching fingerprint, a `[[doc:…]]` link shows its thumbnail, and the first nightly backup lands in /backup.
