@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Search · Wiki{% endblock %}
+{% block main %}
+<h1>Search</h1>
+<form action="/search" role="search" class="bigsearch">
+  <input type="search" name="q" value="{{ q }}" aria-label="Search" autofocus>
+  <button class="button">Search</button>
+</form>
+{% if q.strip() %}
+<section aria-labelledby="g-pages">
+  <h2 id="g-pages">Wiki pages</h2>
+  {% if page_results %}
+  <ul class="results">
+    {% for r in page_results %}
+    <li><a href="/p/{{ r.slug }}">{{ r.title }}</a>
+      <p>{{ r.snippet_html|safe }}</p></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No page matches.</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

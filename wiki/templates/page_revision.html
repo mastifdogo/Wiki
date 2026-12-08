@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ page.title }}, revision {{ rev.rev_no }} · Wiki{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/p/{{ page.slug }}">{{ page.title }}</a> / <a href="/p/{{ page.slug }}/history">History</a></p>
+<div class="titlebar">
+  <h1>{{ rev.title }} <span class="muted">revision {{ rev.rev_no }}</span></h1>
+  {% if rev.rev_no != page.rev_no %}
+  <form method="post" action="/p/{{ page.slug }}/restore/{{ rev.rev_no }}" class="actions">
+    <button class="button">Restore this revision</button>
+  </form>
+  {% endif %}
+</div>
+<p class="notice">{% if rev.rev_no == page.rev_no %}This is the current revision.{% else %}An old revision, saved {{ rev.created_at[:16]|replace('T', ' ') }} UTC. Restoring it brings back its text and tags as a new revision; nothing is lost and the page keeps its current name.{% endif %}</p>
+<article class="prose">{{ html|safe }}</article>
+{% if rev.tags %}<p class="muted">Tags: {{ rev.tags }}</p>{% endif %}
+{% endblock %}

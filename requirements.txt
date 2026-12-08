@@ -1,0 +1,7 @@
+# Runtime pins. The image build turns these into a hash-pinned lock (milestone 7).
+fastapi==0.165.2
+uvicorn==0.56.0
+Jinja2==3.1.6
+python-multipart==0.0.34
+markdown-it-py==4.3.0
+pillow==13.0.0

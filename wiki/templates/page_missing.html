@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}No such page · Wiki{% endblock %}
+{% block main %}
+<h1>{{ title }}</h1>
+<p>There is no page with this name yet.</p>
+<p><a class="button" href="/new?title={{ title|urlencode }}">Create it</a></p>
+{% endblock %}

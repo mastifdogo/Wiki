@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="htmx-config" content='{"includeIndicatorStyles":false,"allowEval":false}'>
+<title>{% block title %}Wiki{% endblock %}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/vendor/htmx-2.0.4.min.js" defer></script>
+{% block head %}{% endblock %}
+</head>
+<body>
+{% block chrome %}
+<header class="top">
+  <a class="brand" href="/">Wiki</a>
+  <nav aria-label="Main">
+    <a href="/pages">Pages</a>
+    <a href="/tags">Tags</a>
+    <a href="/wanted">Wanted</a>
+    <a class="button small" href="/new">New page</a>
+  </nav>
+  <form class="search" action="/search" role="search">
+    <input type="search" name="q" value="{{ q|default('') }}" placeholder="Search" aria-label="Search">
+  </form>
+  <form class="logout" method="post" action="/logout"><button class="link">Log out</button></form>
+</header>
+{% endblock %}
+<main class="{% block mainclass %}{% endblock %}">
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

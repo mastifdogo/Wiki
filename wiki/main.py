@@ -1,0 +1,342 @@
+"""The web application."""
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from . import __version__, attachments, auth, pages
+from .config import get_settings
+from .db import connect, get_db
+from .markdown import slugify
+
+HERE = Path(__file__).parent
+templates = Jinja2Templates(directory=str(HERE / "templates"))
+templates.env.globals["version"] = __version__
+
+OPEN_PATHS = ("/login", "/static/", "/healthz")
+CSP = ("default-src 'self'; img-src 'self' data: blob:; object-src 'none'; "
+       "base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Wiki", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.throttle = auth.LoginThrottle()
+    app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
+
+    @app.middleware("http")
+    async def gate(request: Request, call_next):
+        path = request.url.path
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            if not auth.same_origin(request.headers, request.headers.get("host", "")):
+                return PlainTextResponse("Request did not come from this site.", 403)
+        if not path.startswith(OPEN_PATHS):
+            con = connect()
+            try:
+                ok = auth.session_valid(con, request.cookies.get(auth.COOKIE))
+                change = ok and auth.must_change(con)
+            finally:
+                con.close()
+            if not ok:
+                if request.method == "GET" and "hx-request" not in request.headers:
+                    nxt = path + ("?" + request.url.query if request.url.query else "")
+                    return RedirectResponse("/login?next=" + quote(nxt), 303)
+                return PlainTextResponse("Log in first.", 401)
+            if change and path not in ("/account/password", "/logout"):
+                return RedirectResponse("/account/password", 303)
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        if not path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    app.include_router(router)
+    return app
+
+
+from fastapi import APIRouter  # noqa: E402
+
+router = APIRouter()
+
+
+def page_html(request: Request, name: str, status: int = 200, **ctx) -> HTMLResponse:
+    return templates.TemplateResponse(request, name, ctx, status_code=status)
+
+
+def safe_next(target: str | None) -> str:
+    if target and target.startswith("/") and not target.startswith("//") and "\\" not in target:
+        return target
+    return "/"
+
+
+# ---------------------------------------------------------------- login
+
+@router.get("/healthz")
+def healthz():
+    return PlainTextResponse("ok")
+
+
+@router.get("/login")
+def login_form(request: Request, next: str = "/"):
+    return page_html(request, "login.html", next=safe_next(next), error="")
+
+
+@router.post("/login")
+def login(request: Request, password: str = Form(""), trusted: str = Form(""),
+          next: str = Form("/"), con: sqlite3.Connection = Depends(get_db)):
+    throttle: auth.LoginThrottle = request.app.state.throttle
+    if throttle.blocked():
+        return page_html(request, "login.html", 429, next=safe_next(next),
+                         error="Too many wrong passwords. Wait five minutes and try again.")
+    row = con.execute("SELECT password_hash FROM auth WHERE id = 1").fetchone()
+    if not row or not auth.verify_password(password, row["password_hash"]):
+        throttle.fail()
+        return page_html(request, "login.html", 401, next=safe_next(next),
+                         error="Wrong password.")
+    throttle.reset()
+    token, max_age = auth.create_session(
+        con, trusted == "1", request.headers.get("user-agent", ""))
+    response = RedirectResponse(safe_next(next), 303)
+    response.set_cookie(
+        auth.COOKIE, token, httponly=True, samesite="lax", path="/",
+        secure=not get_settings().dev,
+        max_age=max_age if trusted == "1" else None)
+    return response
+
+
+@router.post("/logout")
+def logout(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    auth.end_session(con, request.cookies.get(auth.COOKIE))
+    response = RedirectResponse("/login", 303)
+    response.delete_cookie(auth.COOKIE, path="/")
+    return response
+
+
+@router.get("/account/password")
+def password_form(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    return page_html(request, "password.html", forced=auth.must_change(con), error="")
+
+
+@router.post("/account/password")
+def password_change(request: Request, current: str = Form(""), new: str = Form(""),
+                    again: str = Form(""), con: sqlite3.Connection = Depends(get_db)):
+    forced = auth.must_change(con)
+    row = con.execute("SELECT password_hash FROM auth WHERE id = 1").fetchone()
+    error = ""
+    if not auth.verify_password(current, row["password_hash"]):
+        error = "The current password is wrong."
+    elif len(new) < auth.MIN_PASSWORD:
+        error = f"Choose a password of at least {auth.MIN_PASSWORD} characters."
+    elif new != again:
+        error = "The two new passwords are not the same."
+    elif new == current:
+        error = "The new password must differ from the current one."
+    if error:
+        return page_html(request, "password.html", 400, forced=forced, error=error)
+    auth.set_password(con, new, must_change=False)
+    auth.end_other_sessions(con, request.cookies.get(auth.COOKIE))
+    return RedirectResponse("/", 303)
+
+
+# ---------------------------------------------------------------- pages
+
+def find_page(con: sqlite3.Connection, slug: str) -> sqlite3.Row:
+    page = pages.get(con, slug)
+    if page is None:
+        raise HTTPException(404, "No such page.")
+    return page
+
+
+@router.get("/")
+def home(con: sqlite3.Connection = Depends(get_db)):
+    return RedirectResponse("/p/home" if pages.get(con, "home") else "/pages", 303)
+
+
+@router.get("/p/{slug}")
+def page_view(request: Request, slug: str, con: sqlite3.Connection = Depends(get_db)):
+    page = pages.get(con, slug)
+    if page is None:
+        target = pages.redirect_target(con, slug)
+        if target:
+            return RedirectResponse(f"/p/{target['slug']}?from={quote(slug)}", 303)
+        return page_html(request, "page_missing.html", 404, slug=slug,
+                         title=slug.replace("-", " ").capitalize())
+    came_from = request.query_params.get("from", "")
+    return page_html(
+        request, "page_view.html", page=page, html=pages.render(con, page["body"]),
+        tags=pages.tags_of(con, page["id"]), backlinks=pages.backlinks(con, page),
+        came_from=came_from if pages.redirect_target(con, came_from) else "")
+
+
+@router.get("/new")
+def page_new(request: Request, title: str = "", con: sqlite3.Connection = Depends(get_db)):
+    existing = pages.get(con, slugify(title)) if title else None
+    if existing:
+        return RedirectResponse(f"/p/{existing['slug']}/edit", 303)
+    return page_html(request, "page_edit.html", page=None, title=title, body="",
+                     tags="", comment="", base_rev=0, error="", preview="", files=[])
+
+
+@router.get("/p/{slug}/edit")
+def page_edit(request: Request, slug: str, con: sqlite3.Connection = Depends(get_db)):
+    page = find_page(con, slug)
+    return page_html(
+        request, "page_edit.html", page=page, title=page["title"], body=page["body"],
+        tags=", ".join(pages.tags_of(con, page["id"])), comment="",
+        base_rev=page["rev_no"], error="", preview=pages.render(con, page["body"]),
+        files=attachments.for_page(con, page["id"]))
+
+
+@router.post("/save")
+def page_save(request: Request, page_id: str = Form(""), title: str = Form(""),
+              body: str = Form(""), tags: str = Form(""), comment: str = Form(""),
+              base_rev: int = Form(0), con: sqlite3.Connection = Depends(get_db)):
+    pid = int(page_id) if page_id.isdigit() else None
+    try:
+        page = pages.save(con, page_id=pid, title=title, body=body,
+                          tags=pages.parse_tags(tags), comment=comment,
+                          base_rev=base_rev if pid else None)
+    except pages.PageError as e:
+        current = pages.get_by_id(con, pid) if pid else None
+        conflict = isinstance(e, pages.Conflict)
+        error = str(e)
+        if conflict:
+            error += (" Your text is still in the box below. Saving again will replace"
+                      " the other version; it stays in the history.")
+        return page_html(
+            request, "page_edit.html", 409 if conflict else 400,
+            page=current, title=title, body=body, tags=tags, comment=comment,
+            base_rev=current["rev_no"] if (conflict and current) else base_rev,
+            error=error, preview=pages.render(con, body),
+            files=attachments.for_page(con, pid) if current else [])
+    return RedirectResponse(f"/p/{page['slug']}", 303)
+
+
+@router.post("/preview")
+def preview(body: str = Form(""), con: sqlite3.Connection = Depends(get_db)):
+    return HTMLResponse(pages.render(con, body))
+
+
+@router.get("/p/{slug}/history")
+def page_history(request: Request, slug: str, con: sqlite3.Connection = Depends(get_db)):
+    page = find_page(con, slug)
+    return page_html(request, "page_history.html", page=page,
+                     revisions=pages.revisions(con, page["id"]))
+
+
+@router.get("/p/{slug}/rev/{rev_no}")
+def page_revision(request: Request, slug: str, rev_no: int,
+                  con: sqlite3.Connection = Depends(get_db)):
+    page = find_page(con, slug)
+    rev = pages.revision(con, page["id"], rev_no)
+    if rev is None:
+        raise HTTPException(404, "No such revision.")
+    return page_html(request, "page_revision.html", page=page, rev=rev,
+                     html=pages.render(con, rev["body"]))
+
+
+@router.get("/p/{slug}/diff")
+def page_diff(request: Request, slug: str, a: int, b: int,
+              con: sqlite3.Connection = Depends(get_db)):
+    page = find_page(con, slug)
+    ra, rb = pages.revision(con, page["id"], a), pages.revision(con, page["id"], b)
+    if ra is None or rb is None:
+        raise HTTPException(404, "No such revision.")
+    return page_html(request, "page_diff.html", page=page, a=ra, b=rb,
+                     rows=pages.diff_rows(ra, rb))
+
+
+@router.post("/p/{slug}/restore/{rev_no}")
+def page_restore(slug: str, rev_no: int, con: sqlite3.Connection = Depends(get_db)):
+    page = find_page(con, slug)
+    try:
+        pages.restore(con, page, rev_no)
+    except pages.PageError as e:
+        raise HTTPException(404, str(e))
+    return RedirectResponse(f"/p/{page['slug']}", 303)
+
+
+# ---------------------------------------------------------------- attachments
+
+@router.post("/p/{slug}/attachments")
+async def attachment_add(request: Request, slug: str, file: UploadFile = File(...),
+                         con: sqlite3.Connection = Depends(get_db)):
+    page = find_page(con, slug)
+    error = ""
+    data = await file.read(attachments.MAX_BYTES + 1)
+    try:
+        attachments.add(con, page["id"], file.filename or "image", data)
+    except attachments.AttachmentError as e:
+        error = str(e)
+    # Always 200: htmx does not show the body of an error answer.
+    return page_html(request, "_attachments.html", page=page,
+                     files=attachments.for_page(con, page["id"]), file_error=error)
+
+
+@router.post("/attachments/{att_id}/delete")
+def attachment_delete(request: Request, att_id: int,
+                      con: sqlite3.Connection = Depends(get_db)):
+    att = attachments.get(con, att_id)
+    if att is None:
+        raise HTTPException(404, "No such attachment.")
+    page = pages.get_by_id(con, att["page_id"])
+    attachments.delete(con, att)
+    return page_html(request, "_attachments.html", page=page,
+                     files=attachments.for_page(con, page["id"]), file_error="")
+
+
+@router.get("/media/attachments/{att_id}/{filename}")
+def attachment_file(att_id: int, filename: str, con: sqlite3.Connection = Depends(get_db)):
+    att = attachments.get(con, att_id)
+    if att is None or not attachments.path_of(att).is_file():
+        raise HTTPException(404, "No such attachment.")
+    return FileResponse(attachments.path_of(att), media_type=att["media_type"],
+                        headers={"Cache-Control": "private, max-age=86400"})
+
+
+# ---------------------------------------------------------------- lists and search
+
+@router.get("/pages")
+def page_list(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    rows = con.execute(
+        "SELECT slug, title, updated_at FROM pages ORDER BY title COLLATE NOCASE").fetchall()
+    recent = con.execute(
+        "SELECT slug, title, updated_at FROM pages ORDER BY updated_at DESC, id DESC LIMIT 10"
+    ).fetchall()
+    return page_html(request, "page_list.html", pages=rows, recent=recent)
+
+
+@router.get("/wanted")
+def wanted(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    return page_html(request, "wanted.html", wanted=pages.wanted(con))
+
+
+@router.get("/tags")
+def tag_list(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    rows = con.execute(
+        "SELECT tag, COUNT(*) AS n FROM page_tags GROUP BY tag ORDER BY tag").fetchall()
+    return page_html(request, "tags.html", tags=rows)
+
+
+@router.get("/tag/{tag}")
+def tag_view(request: Request, tag: str, con: sqlite3.Connection = Depends(get_db)):
+    rows = con.execute(
+        "SELECT p.slug, p.title, p.updated_at FROM page_tags t JOIN pages p ON p.id = t.page_id"
+        " WHERE t.tag = ? ORDER BY p.title COLLATE NOCASE", (tag,)).fetchall()
+    return page_html(request, "tag.html", tag=tag, pages=rows)
+
+
+@router.get("/search")
+def search(request: Request, q: str = "", con: sqlite3.Connection = Depends(get_db)):
+    return page_html(request, "search.html", q=q,
+                     page_results=pages.search(con, q) if q.strip() else [])
+
+
+app = create_app()

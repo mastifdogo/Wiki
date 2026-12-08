@@ -1,0 +1,25 @@
+<section id="attachments" class="attachments" aria-labelledby="att-h">
+  <h2 id="att-h">Images</h2>
+  {% if file_error %}<p class="error" role="alert">{{ file_error }}</p>{% endif %}
+  {% if files %}
+  <ul class="files">
+    {% for f in files %}
+    {% set url = "/media/attachments/%d/%s"|format(f.id, f.filename) %}
+    <li>
+      <img src="{{ url }}" alt="" loading="lazy">
+      <code>![]({{ url }})</code>
+      <button type="button" class="button small" data-insert="![]({{ url }})">Insert</button>
+      <form hx-post="/attachments/{{ f.id }}/delete" hx-target="#attachments" hx-swap="outerHTML"
+            hx-confirm="Delete {{ f.filename }}? Pages that show it will lose the image.">
+        <button class="link danger">Delete</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form hx-post="/p/{{ page.slug }}/attachments" hx-encoding="multipart/form-data"
+        hx-target="#attachments" hx-swap="outerHTML" class="upload">
+    <label>Add an image (JPEG, PNG, GIF or WebP)
+      <input type="file" name="file" accept="image/jpeg,image/png,image/gif,image/webp" required></label>
+    <button class="button small">Upload</button>
+  </form>
+</section>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Pages · Wiki{% endblock %}
+{% block main %}
+<h1>Pages</h1>
+{% if not pages %}
+<p>No pages yet. <a href="/new?title=Home">Create the Home page</a>, which the wiki opens on.</p>
+{% else %}
+<div class="cols">
+  <section><h2>All pages</h2>
+    <ul class="plain">{% for p in pages %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}</ul></section>
+  <section><h2>Recently changed</h2>
+    <ul class="plain">{% for p in recent %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a> <span class="muted">{{ p.updated_at[:10] }}</span></li>{% endfor %}</ul></section>
+</div>
+{% endif %}
+{% endblock %}

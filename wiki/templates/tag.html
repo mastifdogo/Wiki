@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Tag {{ tag }} · Wiki{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/tags">Tags</a></p>
+<h1>{{ tag }}</h1>
+{% if pages %}<ul class="plain">{% for p in pages %}<li><a href="/p/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}</ul>
+{% else %}<p>No page has this tag.</p>{% endif %}
+{% endblock %}

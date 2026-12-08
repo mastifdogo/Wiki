@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}History of {{ page.title }} · Wiki{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/p/{{ page.slug }}">{{ page.title }}</a></p>
+<h1>History</h1>
+<table class="list">
+  <thead><tr><th>Revision</th><th>Saved (UTC)</th><th>Note</th><th></th></tr></thead>
+  <tbody>
+  {% for r in revisions %}
+  <tr>
+    <td><a href="/p/{{ page.slug }}/rev/{{ r.rev_no }}">{{ r.rev_no }}</a>{% if r.rev_no == page.rev_no %} <span class="muted">(current)</span>{% endif %}</td>
+    <td>{{ r.created_at[:16]|replace('T', ' ') }}</td>
+    <td>{{ r.comment }}{% if r.title != page.title %} <span class="muted">(named “{{ r.title }}”)</span>{% endif %}</td>
+    <td class="rowactions">
+      {% if r.rev_no > 1 %}<a href="/p/{{ page.slug }}/diff?a={{ r.rev_no - 1 }}&amp;b={{ r.rev_no }}">Changes</a>{% endif %}
+      {% if r.rev_no != page.rev_no %}<a href="/p/{{ page.slug }}/diff?a={{ r.rev_no }}&amp;b={{ page.rev_no }}">Compare with current</a>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

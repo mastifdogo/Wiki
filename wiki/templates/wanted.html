@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Wanted pages · Wiki{% endblock %}
+{% block main %}
+<h1>Wanted pages</h1>
+<p class="muted">Pages that are linked to but not written yet.</p>
+{% if wanted %}
+<ul class="plain">
+{% for w in wanted %}
+  <li><a class="wikilink wanted" href="/new?title={{ w.name|urlencode }}">{{ w.name }}</a>
+    <span class="muted">linked from {% for f in w.from %}<a href="/p/{{ f.slug }}">{{ f.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</span></li>
+{% endfor %}
+</ul>
+{% else %}<p>Nothing is missing.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Tags · Wiki{% endblock %}
+{% block main %}
+<h1>Tags</h1>
+{% if tags %}<p class="tags">{% for t in tags %}<a class="tag" href="/tag/{{ t.tag|urlencode }}">{{ t.tag }} <span class="muted">{{ t.n }}</span></a>{% endfor %}</p>
+{% else %}<p>No page has a tag yet.</p>{% endif %}
+{% endblock %}
