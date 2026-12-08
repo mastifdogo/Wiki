@@ -27,6 +27,12 @@ name: Release
 on:
   push:
     tags: ['v*']
+    # A release asked for by pushing a branch: release/v1.2.3, or
+    # release-template/v1.2.3 to rebuild the LXC template as well. For where a
+    # tag cannot be pushed and the workflow cannot be run (a Claude cloud
+    # session can push branches only). The branch must point at a commit that
+    # is on the default branch; the workflow deletes it when it is done.
+    branches: ['release/v*', 'release-template/v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -58,11 +64,35 @@ jobs:
     timeout-minutes: 45
     env:
       APP: wiki
-      VERSION: ${{ inputs.tag || github.ref_name }}
       SUITE: ${{ inputs.suite || 'trixie' }} # Debian 13 unless told otherwise
       TEMPLATE_TAG: lxc-template
     steps:
       - uses: actions/checkout@v4
+
+      - name: Work out the tag
+        # From the form, the pushed tag, or the name of a pushed release branch.
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/heads/release/*) version=${GITHUB_REF#refs/heads/release/} ;;
+            refs/heads/release-template/*) version=${GITHUB_REF#refs/heads/release-template/} ;;
+            *) version=${INPUT_TAG:-$GITHUB_REF_NAME} ;;
+          esac
+          echo "Releasing $version from $GITHUB_REF at $GITHUB_SHA"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/heads/release* ]]; then
+            # Only what is already on the default branch is released this way.
+            default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+            where=$(gh api "repos/$GITHUB_REPOSITORY/compare/$default...$GITHUB_SHA" --jq .status)
+            if [ "$where" != identical ] && [ "$where" != behind ]; then
+              echo "::error::$GITHUB_REF_NAME points at a commit that is not on $default ($where). Push the work to $default first."
+              exit 1
+            fi
+          fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13' # Debian 13's Python, which the template runs
@@ -97,7 +127,7 @@ jobs:
         # When asked, or when this release raises the middle (or first) number
         # over the release before it. Pre-releases only when asked.
         env:
-          ASKED: ${{ inputs.template && 'true' || 'false' }}
+          ASKED: ${{ (inputs.template || startsWith(github.ref, 'refs/heads/release-template/')) && 'true' || 'false' }}
         run: |
           set -euo pipefail
           build=$ASKED
@@ -189,6 +219,11 @@ jobs:
           [the LXC template release]($tpl). A container made from it installs this
           release (or whatever is newest) on its first boot. Existing containers update
           from the **Updates** page.
+
+          ## DocWiki
+
+          Built for DocWiki API version 1.1 (addresses are \`https://\`, with DocWiki's own
+          root certificate). DocWiki is optional: pages and recipes work without it.
           NOTES
           cat notes.md
 
@@ -250,3 +285,11 @@ jobs:
             gh release create "$TEMPLATE_TAG" "${assets[@]}" --latest=false \
               --title "$APP LXC template" --notes-file template-notes.md --target "$GITHUB_SHA"
           fi
+
+      - name: Delete the release branch
+        # Whether it worked or not: pushing the same branch again then starts
+        # a new run (a re-run replaces the assets).
+        if: always() && startsWith(github.ref, 'refs/heads/release')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME" || true

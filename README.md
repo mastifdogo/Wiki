@@ -62,8 +62,10 @@ pct start <ctid>
 The container's console shows the address and the SHA-256 fingerprint of the
 wiki's root certificate. Open `https://<address>/`. The browser warns until
 the root certificate (`http://<address>/ca.crt`) is installed on that device;
-compare its fingerprint with the console's first. The first visit asks you to
-choose the password.
+compare its fingerprint with the console's first. How to install it on
+Windows, macOS and Linux: [docs/certificate.md](docs/certificate.md); on a
+phone: [docs/phone.md](docs/phone.md). The first visit asks you to choose the
+password.
 
 A container made from the template installs the newest release by itself on
 its first start (it needs to reach github.com). Later updates: the **Updates**
@@ -121,7 +123,7 @@ and Android, and reaching the wiki through Tailscale: [docs/phone.md](docs/phone
 
 | Command | What it does |
 |---|---|
-| `wiki doctor` | checks the installation and prints the certificate fingerprint |
+| `wiki doctor` | checks the installation: data, backups, free space, certificate (fingerprint, names, expiry), DocWiki, recipe reading and this month's spend |
 | `wiki-tls add-name NAME` | adds a name or address the certificate covers (a Tailscale name, for example) |
 | `wiki reset-admin-password` | forgets the password; the web page then asks for a new one |
 | `wiki connect` | links DocWiki: address, certificate fingerprint, token |
@@ -130,7 +132,35 @@ and Android, and reaching the wiki through Tailscale: [docs/phone.md](docs/phone
 | `wiki export FILE` / `wiki import FILE` | everything in one file, and back (stop the wiki before importing) |
 
 Settings are in `/etc/wiki/wiki.env`; after a change, `systemctl restart wiki wiki-worker`.
-To read recipe photos, put an Anthropic API key in `ANTHROPIC_API_KEY` there.
+
+### The API key for reading recipe photos
+
+Recipes typed in by hand need nothing. To have photos, pasted text and recipe
+web pages read by Claude, add an Anthropic API key. On the Proxmox host:
+
+```bash
+pct enter <ctid>
+```
+
+```bash
+nano /etc/wiki/wiki.env
+```
+
+Put the key after `ANTHROPIC_API_KEY=`, save, then:
+
+```bash
+systemctl restart wiki wiki-worker
+```
+
+`wiki doctor` then says the key is set and shows what was spent this month.
+Imports that were waiting for a key are read within a few minutes. The key is
+never shown in the browser, logged or put in a backup; keep a copy of it
+somewhere else. `RECIPE_SPEND_CAP_USD` in the same file is the most the wiki
+spends in a calendar month (10 dollars unless changed).
+
+Recipe photos, pasted recipe text and the text of a recipe web page are the
+only things this wiki sends to an outside service. Document text from DocWiki
+is never sent anywhere by the wiki.
 
 ## Development
 
@@ -146,6 +176,29 @@ make test
 WIKI_DATA_DIR=./data wiki serve --dev
 ```
 
+Tests against the real services run only when asked for (what each does and
+costs is at the top of `tests/test_live.py`):
+
+```bash
+WIKI_LIVE_DOCWIKI=1 DOCWIKI_URL=https://dms.lan DOCWIKI_TOKEN=... DOCWIKI_CA=./docwiki-ca.crt pytest tests/test_live.py
+```
+
+```bash
+WIKI_LIVE_CLAUDE=1 ANTHROPIC_API_KEY=... pytest tests/test_live.py
+```
+
+Asking DocWiki a question and having a summary written cost its owner money,
+so those two run only with `WIKI_LIVE_DOCWIKI_PAID=1` as well.
+
 `make template VERSION=v0.0.0-dev` (as root, with `mmdebstrap` and `zstd`)
 builds the container template, checks it, and in a chroot runs first boot and
 fetches a page over HTTPS.
+
+## Releases
+
+A release is made by the Release workflow (run it by hand with a tag such as
+`v1.2.3`, or push a branch named `release/v1.2.3` that points at a commit on
+the default branch). It runs the tests, builds the release file, and rebuilds
+the container template when the middle number goes up or when asked
+(`release-template/v1.2.3`). This wiki is built for DocWiki API version 1.1.
+

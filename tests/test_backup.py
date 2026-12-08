@@ -106,5 +106,8 @@ def test_doctor_reports(con, bdir, capsys, tmp_path, monkeypatch):
     assert cli.main(["doctor"]) == 0
     out = capsys.readouterr().out
     assert "AE:4B:32:80" in out and "wiki, wiki.lan, 192.168.1.5" in out and "FAIL" not in out
+    for words in ("media folder", "free space for data", "0 waiting to be read; spent $0.00 of $10.00",
+                  "is a mount owned by", "free space for backups"):
+        assert words in out, words
     monkeypatch.setenv("WIKI_BACKUP_DIR", str(tmp_path / "gone"))
     assert cli.main(["doctor"]) == 1 and "FAIL" in capsys.readouterr().out

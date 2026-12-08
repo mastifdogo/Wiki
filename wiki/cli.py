@@ -130,19 +130,42 @@ def cmd_doctor(args) -> int:
 
     line(True, f"wiki {r['version']}: {r['pages']} pages, {r['recipes']} recipes")
     line(r["data_writable"], f"data directory {r['data_dir']} is writable")
+    line(r["media_writable"], f"media folder {r['media_dir']} "
+         + ("is writable" if r["media_writable"] else "is missing or cannot be written"))
+    free = r["free_data"]
+    if free is not None:
+        line(False if free < 200e6 else None if free < 1e9 else True,
+             f"free space for data: {free / 1e9:.1f} GB" + (" (running low)" if free < 1e9 else ""))
     line(None if not r["api_key_set"] else True,
          "ANTHROPIC_API_KEY is set" if r["api_key_set"] else
          "ANTHROPIC_API_KEY is not set: recipe photos cannot be read (typing them in works)")
+    over = r["spent"] >= r["cap"]
+    line(None if over else True,
+         f"recipe reading: {r['queue']} waiting to be read; spent ${r['spent']:.2f} of"
+         f" ${r['cap']:.2f} this month" + (" (cap reached: imports wait until next month)" if over else ""))
     if r["backup_problem"]:
         line(False, r["backup_problem"])
     else:
         last = r["backup_last"]
         line(last.get("ok", None), f"backups go to {r['backup_dir']}; last: "
              + (f"{last['message']} ({last['at']})" if last else "none yet"))
+        mine = r["backup_owner"].split(":")[0] == str(r["uid"])
+        line(True if mine else None, f"{r['backup_dir']} is a mount owned by {r['backup_owner']}"
+             + ("" if mine else f" (the wiki runs as {r['uid']}; it can write there all the same)"))
+        if r["free_backup"] is not None:
+            line(None if r["free_backup"] < 1e9 else True,
+                 f"free space for backups: {r['free_backup'] / 1e9:.1f} GB")
     if r["ca_fingerprint"]:
         line(True, "certificate authority SHA-256 fingerprint:")
         print("        " + r["ca_fingerprint"])
         line(bool(r["tls_names"]), "certificate names: " + (", ".join(r["tls_names"]) or "none"))
+        exp = r["ca_expires"]
+        if exp:
+            from datetime import datetime, timezone
+            days = (exp - datetime.now(timezone.utc)).days
+            line(False if days < 0 else None if days < 90 else True,
+                 f"root certificate valid until {exp:%Y-%m-%d} ({days} days); the site's own"
+                 " certificate is renewed by Caddy by itself")
     else:
         line(None, "no certificate authority found (expected outside the container)")
     from .docwiki import connection, mirror
