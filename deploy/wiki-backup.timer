@@ -1,0 +1,11 @@
+# /etc/systemd/system/wiki-backup.timer: every night.
+[Unit]
+Description=Nightly wiki backup
+
+[Timer]
+OnCalendar=*-*-* 02:15
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

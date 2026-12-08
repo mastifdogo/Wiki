@@ -67,6 +67,90 @@ def cmd_reset_admin_password(args) -> int:
     return 0
 
 
+def cmd_backup(args) -> int:
+    from . import backup
+    _as_service_user()
+    try:
+        print(f"Backed up to {backup.run()}")
+    except backup.BackupError as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_export(args) -> int:
+    from pathlib import Path
+    from . import backup
+    try:
+        print(f"Wrote {backup.write_archive(Path(args.file).resolve())}")
+        print("It holds the pages, recipes and media. It holds no password for outside"
+              " services: no DocWiki token, no API key.")
+    except (backup.BackupError, OSError) as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_import(args) -> int:
+    from pathlib import Path
+    from . import backup
+    archive = Path(args.file).resolve()
+    _as_service_user()
+    try:
+        backup.restore(archive, replace=args.replace)
+    except (backup.BackupError, OSError) as e:
+        print(str(e), file=sys.stderr)
+        return 1
+    migrate(connect())
+    print("Imported. Start the wiki again: systemctl start wiki wiki-worker")
+    return 0
+
+
+def cmd_snapshot(args) -> int:
+    """For the updater: a copy of the database it can put back."""
+    from pathlib import Path
+    from . import backup
+    _as_service_user()
+    backup.snapshot_db(Path(args.file))
+    return 0
+
+
+def cmd_doctor(args) -> int:
+    from . import status
+    _as_service_user()
+    con = connect()
+    migrate(con)
+    r = status.report(con)
+    bad = 0
+
+    def line(ok: bool | None, text: str) -> None:
+        nonlocal bad
+        bad += ok is False
+        print(("ok    " if ok else "note  " if ok is None else "FAIL  ") + text)
+
+    line(True, f"wiki {r['version']}: {r['pages']} pages, {r['recipes']} recipes")
+    line(r["data_writable"], f"data directory {r['data_dir']} is writable")
+    line(None if not r["api_key_set"] else True,
+         "ANTHROPIC_API_KEY is set" if r["api_key_set"] else
+         "ANTHROPIC_API_KEY is not set: recipe photos cannot be read (typing them in works)")
+    if r["backup_problem"]:
+        line(False, r["backup_problem"])
+    else:
+        last = r["backup_last"]
+        line(last.get("ok", None), f"backups go to {r['backup_dir']}; last: "
+             + (f"{last['message']} ({last['at']})" if last else "none yet"))
+    if r["ca_fingerprint"]:
+        line(True, "certificate authority SHA-256 fingerprint:")
+        print("        " + r["ca_fingerprint"])
+        line(bool(r["tls_names"]), "certificate names: " + (", ".join(r["tls_names"]) or "none"))
+    else:
+        line(None, "no certificate authority found (expected outside the container)")
+    up = r["update"]
+    line(None if not up else up.get("state") != "error",
+         "updates: " + (up.get("message") or "never checked"))
+    return 1 if bad else 0
+
+
 def cmd_serve(args) -> int:
     import uvicorn
     migrate(connect())
@@ -100,6 +184,20 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("reset-admin-password",
                    help="forget the password; the web page then asks for a new one"
                    ).set_defaults(fn=cmd_reset_admin_password)
+
+    sub.add_parser("backup", help="back up the database and media to /backup"
+                   ).set_defaults(fn=cmd_backup)
+    p = sub.add_parser("export", help="write everything to one file")
+    p.add_argument("file")
+    p.set_defaults(fn=cmd_export)
+    p = sub.add_parser("import", help="restore from a backup or export file (stop the wiki first)")
+    p.add_argument("file")
+    p.add_argument("--replace", action="store_true", help="overwrite what is here")
+    p.set_defaults(fn=cmd_import)
+    p = sub.add_parser("snapshot", help=argparse.SUPPRESS)
+    p.add_argument("file")
+    p.set_defaults(fn=cmd_snapshot)
+    sub.add_parser("doctor", help="check this installation").set_defaults(fn=cmd_doctor)
 
     p = sub.add_parser("serve", help="run the web server")
     p.add_argument("--host", default="127.0.0.1")

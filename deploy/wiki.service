@@ -1,0 +1,32 @@
+# /etc/systemd/system/wiki.service: the web server, reachable only through Caddy.
+[Unit]
+Description=Wiki web server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=wiki
+Group=wiki
+# 0640 root:wiki. The API key lives here; the DocWiki address and token in connect.env.
+EnvironmentFile=/etc/wiki/wiki.env
+EnvironmentFile=-/etc/wiki/connect.env
+ExecStart=/usr/local/bin/wiki serve --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=5
+UMask=0027
+MemoryMax=384M
+TasksMax=64
+
+# Sandboxing. In an unprivileged Proxmox container these need "nesting";
+# without it the service fails with status 226/NAMESPACE.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wiki
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+
+[Install]
+WantedBy=multi-user.target

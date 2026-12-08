@@ -1,0 +1,29 @@
+# /etc/systemd/system/wiki-worker.service: runs queued jobs (reading recipes).
+[Unit]
+Description=Wiki worker (recipe reading)
+Wants=network-online.target
+After=network-online.target wiki.service
+# Restarted with the web server, so an update or a settings change reaches both.
+PartOf=wiki.service
+
+[Service]
+Type=simple
+User=wiki
+Group=wiki
+EnvironmentFile=/etc/wiki/wiki.env
+ExecStart=/usr/local/bin/wiki worker
+Restart=on-failure
+RestartSec=5
+UMask=0027
+MemoryMax=384M
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wiki
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+
+[Install]
+WantedBy=multi-user.target wiki.service

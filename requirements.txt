@@ -1,4 +1,4 @@
-# Runtime pins. The image build turns these into a hash-pinned lock (milestone 7).
+# Runtime pins. requirements.lock is made from this: pip-compile --generate-hashes --strip-extras -o requirements.lock requirements.txt
 fastapi==0.165.2
 uvicorn==0.56.0
 Jinja2==3.1.6

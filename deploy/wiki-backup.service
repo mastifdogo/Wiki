@@ -1,0 +1,19 @@
+# /etc/systemd/system/wiki-backup.service: one backup of the database and
+# media to /backup. Fails, and says why on the Settings page, when /backup is
+# not a mounted folder: it never writes anywhere else.
+[Unit]
+Description=Wiki backup to /backup
+
+[Service]
+Type=oneshot
+User=wiki
+Group=wiki
+ExecStart=/usr/local/bin/wiki backup
+UMask=0027
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wiki
+ReadWritePaths=-/backup
+ProtectHome=yes
+PrivateTmp=yes

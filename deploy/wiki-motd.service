@@ -1,0 +1,14 @@
+# /etc/systemd/system/wiki-motd.service: at every boot, once Caddy has made
+# this container's certificate authority, publishes the root certificate for
+# the Settings page and writes the address and fingerprint to the console.
+[Unit]
+Description=Wiki console message (address and certificate fingerprint)
+After=caddy.service wiki-firstboot.service
+Wants=caddy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wiki-motd
+
+[Install]
+WantedBy=multi-user.target

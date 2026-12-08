@@ -1,0 +1,94 @@
+# Tests, then builds the Proxmox LXC template and tries it, on every push,
+# publishing nothing. A release is only ever made from a commit this has
+# passed for: the release must not be the first time the template is built.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13' # Debian 13's Python, which the template runs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install what the tests need
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+          python -m pip install --quiet --require-hashes -r requirements.lock
+          python -m pip install --quiet -r requirements-test.txt
+          python -m pip install --quiet --no-deps -e .
+      - run: make test
+
+  template:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUITE: trixie
+      VERSION: v0.0.0-ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install image build tools
+        # mmdebstrap and the TARGET suite's archive keyring come straight from
+        # Debian's servers, checksummed. The runner's own (Ubuntu) keyring
+        # doesn't know a new Debian release's signing keys.
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          get() { curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 300 "$1" -o "$2"; }
+          get "https://deb.debian.org/debian/dists/$SUITE/main/binary-all/Packages.xz" "$work/Packages.xz"
+          for pkg in debian-archive-keyring mmdebstrap; do
+            read -r file sum < <(xz -dc "$work/Packages.xz" | awk -v p="$pkg" '
+              $1 == "Package:" { hit = ($2 == p) }
+              hit && $1 == "Filename:" { f = $2 }
+              hit && $1 == "SHA256:" { s = $2 }
+              hit && f && s { print f, s; exit }') || true
+            [ -n "$file" ] || { echo "::error::$pkg not found on deb.debian.org"; exit 1; }
+            get "https://deb.debian.org/debian/$file" "$work/$pkg.deb"
+            echo "$sum  $work/$pkg.deb" | sha256sum -c -
+          done
+          # Its dependencies (perl, apt) are already on the runner.
+          sudo dpkg -i --force-depends "$work/debian-archive-keyring.deb" "$work/mmdebstrap.deb"
+          command -v zstd >/dev/null
+          mmdebstrap --version
+
+      - name: Build the release tarball
+        run: make release VERSION="$VERSION"
+
+      - name: Build the LXC template
+        run: |
+          sudo deploy/lxc-template/build-lxc-template.sh \
+            --suite "$SUITE" --version "$VERSION" \
+            --release "dist/wiki-$VERSION-linux-amd64.tar.gz"
+          sudo chown -R "$(id -u):$(id -g)" dist
+
+      - name: Check the template
+        run: |
+          python3 -m pip install --quiet zstandard
+          python3 deploy/lxc-template/check-template.py dist/debian-*-wiki_"$VERSION"_amd64.tar.zst --require usr/local/bin/wiki
+
+      - name: First boot and HTTPS inside the image
+        # In a chroot: no certificate authority before first boot, first boot
+        # runs, Caddy accepts its configuration, binds 80 and 443 as its own
+        # user, and the wiki answers over HTTPS trusting only the new root.
+        run: sudo deploy/lxc-template/test-template.sh dist/debian-*-wiki_"$VERSION"_amd64.tar.zst

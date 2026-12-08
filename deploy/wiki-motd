@@ -1,0 +1,44 @@
+#!/bin/sh
+# Run at every boot after Caddy: copies the public root certificate to where
+# the wiki can read it, and tells the console where the wiki is and what the
+# certificate's fingerprint is. Never touches the certificate authority's key.
+set -eu
+
+ROOT_CRT=/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt
+PUBLIC=/etc/wiki/wiki-ca.crt
+ENV_FILE=/etc/wiki/wiki.env
+
+# Caddy makes its certificate authority a moment after it first starts.
+i=0
+while [ ! -s "$ROOT_CRT" ] && [ $i -lt 30 ]; do sleep 1; i=$((i + 1)); done
+
+fp="(not made yet: systemctl status caddy)"
+if [ -s "$ROOT_CRT" ]; then
+	install -m 0644 "$ROOT_CRT" "$PUBLIC"
+	fp=$(openssl x509 -in "$PUBLIC" -noout -fingerprint -sha256 | sed 's/^.*=//')
+fi
+first=$(sed -n 's/^TLS_NAMES=//p' "$ENV_FILE" | tail -n1 | tr ',' ' ' | awk '{ print $1 }')
+
+cat >/etc/issue <<ISSUE
+Debian GNU/Linux \\n \\l
+
+  Wiki: open https://\\4/ in a web browser (the first visit asks for a password)
+  Its root certificate: http://\\4/ca.crt
+  SHA-256 fingerprint:  $fp
+
+ISSUE
+
+cat >/etc/motd <<MOTD
+
+  Wiki
+  Web:          https://${first:-<this container's address>}/   (also: hostname -I)
+  First visit:  the page asks you to choose the password
+  Certificate:  http://${first:-<address>}/ca.crt   install it on each device, after comparing:
+                $fp
+  Names:        wiki-tls names          add one: wiki-tls add-name NAME
+  Check:        wiki doctor
+  Settings:     /etc/wiki/wiki.env      then: systemctl restart wiki wiki-worker
+  Logs:         journalctl -u wiki -u wiki-worker -u caddy -f
+  Forgot the password:  wiki reset-admin-password
+
+MOTD

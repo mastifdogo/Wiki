@@ -180,8 +180,8 @@ def password_change(request: Request, current: str = Form(""), new: str = Form("
 @router.get("/settings")
 def settings_page(request: Request, con: sqlite3.Connection = Depends(get_db)):
     from .extract.routes import budget
-    return page_html(request, "settings.html", budget=budget(con),
-                     app_version=updates.installed_version())
+    from . import status
+    return page_html(request, "settings.html", budget=budget(con), st=status.report(con))
 
 
 @router.get("/updates")

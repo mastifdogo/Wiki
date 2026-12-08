@@ -1,0 +1,103 @@
+# Wiki
+
+A personal wiki with recipes, for one person, in its own Proxmox container.
+Pages are Markdown with `[[links]]`, history and search. Recipes scale with a
+slider and can be read from photos. It reaches the DocWiki document archive
+only through DocWiki's API.
+
+## Install on Proxmox
+
+On the Proxmox host, as root (`<ctid>` is a free container number):
+
+```bash
+wget -O /var/lib/vz/template/cache/debian-13-wiki_amd64.tar.zst https://github.com/mastifdogo/Wiki/releases/download/lxc-template/debian-13-wiki_amd64.tar.zst
+```
+
+Compare its checksum with `SHA256SUMS` on the same release page, then:
+
+```bash
+pct create <ctid> local:vztmpl/debian-13-wiki_amd64.tar.zst --hostname wiki --unprivileged 1 --features nesting=1 --cores 1 --memory 1024 --swap 256 --rootfs local-lvm:8 --net0 name=eth0,bridge=vmbr0,ip=dhcp --password
+```
+
+**Nesting must be on**, or the services fail to start.
+
+### Backups to a NAS over NFS
+
+The wiki backs up every night to `/backup` inside the container, and only
+there. The Proxmox host mounts the NAS share over NFS and passes one folder
+of it into the container. Do this before the first start.
+
+1. Add the NAS share to Proxmox (Datacenter → Storage → Add → NFS). It is
+   then mounted on the host at `/mnt/pve/<storage name>`.
+2. Make a folder for the wiki and give it to the wiki's user. Inside the
+   container that user is number 990, which the host sees as 100990:
+
+   ```bash
+   mkdir -p /mnt/pve/nas/docs/backups/wiki
+   ```
+
+   ```bash
+   chown 100990:100990 /mnt/pve/nas/docs/backups/wiki
+   ```
+
+   If the NAS refuses the `chown` (it maps all users to one), set the share's
+   "map all users" option to a user that may write there instead.
+3. Pass it into the container:
+
+   ```bash
+   pct set <ctid> -mp0 /mnt/pve/nas/docs/backups/wiki,mp=/backup
+   ```
+
+Without this the wiki still works; its Settings page and `wiki doctor` say
+that no backups are being made. A backup holds the pages, recipes, photos
+and attachments. It never holds the DocWiki token, the API key or the
+certificate key.
+
+### First start
+
+```bash
+pct start <ctid>
+```
+
+The container's console shows the address and the SHA-256 fingerprint of the
+wiki's root certificate. Open `https://<address>/`. The browser warns until
+the root certificate (`http://<address>/ca.crt`) is installed on that device;
+compare its fingerprint with the console's first. The first visit asks you to
+choose the password.
+
+A container made from the template installs the newest release by itself on
+its first start (it needs to reach github.com). Later updates: the **Updates**
+page.
+
+## Inside the container
+
+`pct enter <ctid>` on the host gives a root shell without a password.
+
+| Command | What it does |
+|---|---|
+| `wiki doctor` | checks the installation and prints the certificate fingerprint |
+| `wiki-tls add-name NAME` | adds a name or address the certificate covers (a Tailscale name, for example) |
+| `wiki reset-admin-password` | forgets the password; the web page then asks for a new one |
+| `wiki backup` | makes a backup to `/backup` now |
+| `wiki export FILE` / `wiki import FILE` | everything in one file, and back (stop the wiki before importing) |
+
+Settings are in `/etc/wiki/wiki.env`; after a change, `systemctl restart wiki wiki-worker`.
+To read recipe photos, put an Anthropic API key in `ANTHROPIC_API_KEY` there.
+
+## Development
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements-test.txt -e .
+```
+
+```bash
+make test
+```
+
+```bash
+WIKI_DATA_DIR=./data wiki serve --dev
+```
+
+`make template VERSION=v0.0.0-dev` (as root, with `mmdebstrap` and `zstd`)
+builds the container template, checks it, and in a chroot runs first boot and
+fetches a page over HTTPS.

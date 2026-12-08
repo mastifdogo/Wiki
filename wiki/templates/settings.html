@@ -23,7 +23,19 @@
   <p>This month: ${{ "%.2f"|format(budget.spent) }} of the ${{ "%.2f"|format(budget.cap) }} cap.</p>
 </div>
 <div class="card">
+  <h2>Backups</h2>
+  {% if st.backup_problem %}<div class="notice warn">{{ st.backup_problem }}</div>
+  {% elif st.backup_last %}<p><span class="badge {{ 'ok' if st.backup_last.ok else 'danger' }}">{{ 'Working' if st.backup_last.ok else 'Failed' }}</span> {{ st.backup_last.message }} <span class="muted small">{{ st.backup_last.at[:16]|replace('T', ' ') }} UTC</span></p>
+  {% else %}<p>Backups go to <code>{{ st.backup_dir }}</code> every night. None has been made yet.</p>{% endif %}
+  <p class="muted small">A backup holds the pages, recipes, photos and attachments. It never holds the DocWiki token, the API key or this wiki's certificate key.</p>
+</div>
+<div class="card">
   <h2>This wiki</h2>
-  <p>Version <span class="mono">{{ app_version }}</span></p>
+  <p>Version <span class="mono">{{ st.version }}</span> · {{ st.pages }} pages · {{ st.recipes }} recipes</p>
+  {% if st.ca_fingerprint %}
+  <p>Other devices trust this wiki by installing its root certificate, <a href="/ca.crt">ca.crt</a>. Its SHA-256 fingerprint, to compare before trusting it:</p>
+  <p class="mono small fingerprint">{{ st.ca_fingerprint }}</p>
+  <p class="muted small">The certificate covers: {{ st.tls_names|join(", ") or "no names yet" }}. To add a name, on the Proxmox host: <code>pct exec &lt;ctid&gt; -- wiki-tls add-name NAME</code></p>
+  {% endif %}
 </div>
 {% endblock %}

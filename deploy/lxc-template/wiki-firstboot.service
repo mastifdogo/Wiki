@@ -1,0 +1,18 @@
+# /etc/systemd/system/wiki-firstboot.service: runs once per container.
+[Unit]
+Description=Wiki first-boot setup (certificate names, Caddy configuration)
+ConditionPathExists=!/etc/wiki/provisioned
+Wants=network-online.target
+After=network-online.target local-fs.target
+Before=wiki.service wiki-worker.service caddy.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/wiki-firstboot
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=5min
+
+[Install]
+WantedBy=multi-user.target

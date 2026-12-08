@@ -1,0 +1,100 @@
+#!/bin/sh
+# Writes Caddy's configuration from TLS_NAMES in /etc/wiki/wiki.env.
+#   wiki-tls render          write /etc/caddy/Caddyfile and reload Caddy
+#   wiki-tls add-name NAME   add a name or address the certificate covers
+#   wiki-tls names           list them
+# Caddy answers on 80 and 443 and passes requests to the wiki on
+# 127.0.0.1:8080. Its certificate comes from its own certificate authority,
+# which Caddy creates the first time it starts in a container, never before.
+set -eu
+
+ENV_FILE=${WIKI_ENV_FILE:-/etc/wiki/wiki.env}
+CADDYFILE=${WIKI_CADDYFILE:-/etc/caddy/Caddyfile}
+PKI=/var/lib/caddy/.local/share/caddy/pki/authorities/local
+
+names() { sed -n 's/^TLS_NAMES=//p' "$ENV_FILE" | tail -n1 | tr ',' ' ' | tr -d '"'"'"; }
+valid() { echo "$1" | grep -Eq '^[A-Za-z0-9]([A-Za-z0-9.:-]{0,251}[A-Za-z0-9])?$'; }
+
+render() {
+	sites=""
+	for n in $(names); do
+		valid "$n" || { echo "wiki-tls: '$n' in TLS_NAMES is not a host name or address" >&2; exit 1; }
+		case $n in *:*) n="[$n]" ;; esac          # an IPv6 address
+		sites="${sites:+$sites, }https://$n"
+	done
+	[ -n "$sites" ] || { echo "wiki-tls: TLS_NAMES in $ENV_FILE is empty" >&2; exit 1; }
+	tmp=$(mktemp "$CADDYFILE.XXXXXX")
+	cat >"$tmp" <<CADDY
+# Written by wiki-tls from TLS_NAMES in $ENV_FILE. Change that, not this file.
+{
+	admin off
+	# The redirect to HTTPS is written out below, so /ca.crt can be left out of it.
+	auto_https disable_redirects
+}
+
+# Port 80 only redirects, except for this wiki's root certificate, which is
+# public and has to be fetched before a device can trust anything here.
+http:// {
+	@ca path /ca.crt
+	handle @ca {
+		root * $PKI
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		redir https://{host}{uri} 308
+	}
+}
+
+$sites {
+	tls internal
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 200MB
+	}
+	@ca path /ca.crt
+	handle @ca {
+		root * $PKI
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
+}
+CADDY
+	chmod 0644 "$tmp"
+	if command -v caddy >/dev/null 2>&1 && ! caddy validate --adapter caddyfile --config "$tmp" >/dev/null 2>&1; then
+		caddy validate --adapter caddyfile --config "$tmp" >&2 || true
+		rm -f "$tmp"
+		echo "wiki-tls: Caddy refused the configuration; nothing was changed" >&2
+		exit 1
+	fi
+	mv "$tmp" "$CADDYFILE"
+	# "admin off" means no live reload: restart Caddy when it is running.
+	if [ -d /run/systemd/system ] && systemctl is-active --quiet caddy 2>/dev/null; then
+		systemctl restart caddy
+	fi
+}
+
+case ${1:-} in
+render) render ;;
+names) names | tr ' ' '\n' | sed '/^$/d' ;;
+add-name)
+	new=${2:?usage: wiki-tls add-name NAME}
+	valid "$new" || { echo "wiki-tls: '$new' is not a host name or address" >&2; exit 1; }
+	for n in $(names); do [ "$n" = "$new" ] && { echo "$new is already covered"; exit 0; }; done
+	all=$(echo "$(names) $new" | tr -s ' ' | sed 's/^ //; s/ $//; s/ /,/g')
+	if grep -q '^TLS_NAMES=' "$ENV_FILE"; then
+		sed -i "s|^TLS_NAMES=.*|TLS_NAMES=$all|" "$ENV_FILE"
+	else
+		echo "TLS_NAMES=$all" >>"$ENV_FILE"
+	fi
+	render
+	[ -d /run/systemd/system ] && systemctl restart wiki wiki-worker 2>/dev/null || true
+	echo "The certificate now covers: $all"
+	;;
+*) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

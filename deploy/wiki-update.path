@@ -1,0 +1,11 @@
+# /etc/systemd/system/wiki-update.path: starts the updater the moment the wiki
+# writes its request file ("Check now" on the Updates page, or first boot).
+[Unit]
+Description=Run a wiki update check when the wiki asks for one
+
+[Path]
+PathExists=/var/lib/wiki/update-config/run-now
+Unit=wiki-update.service
+
+[Install]
+WantedBy=paths.target

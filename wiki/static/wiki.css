@@ -208,3 +208,4 @@ input.check, textarea.check { outline: 2px solid var(--warn); outline-offset: 1p
 .card h2:first-child { margin-top: 0; }
 .fieldrow > label, .ing-row > label { min-width: 0; }
 button.link.danger { color: var(--danger); }
+.fingerprint { overflow-wrap: anywhere; }

@@ -1,0 +1,252 @@
+# Tests the wiki, builds its release tarball and publishes it as a GitHub
+# Release; the Proxmox LXC template goes into one fixed release. This is the
+# proxmox-lxc-template skill's release workflow (Ledger's), without the
+# pages-only path: the wiki has no separate web build, so every release is a
+# full one.
+#
+# Run it from the Actions tab (Release → Run workflow → a tag such as v1.2.3;
+# the tag is created on the selected branch's latest commit), or through the API
+#   gh api -X POST repos/mastifdogo/Wiki/actions/workflows/release.yml/dispatches \
+#     -f ref=main -f 'inputs[tag]=v1.2.3'
+# Release only a commit whose CI run is green.
+#
+# Release assets:
+#   wiki-<tag>-linux-amd64.tar.gz   the wiki, its dependencies and deploy scripts
+#   SHA256SUMS
+#
+# The CT template is NOT rebuilt for every release. It lives in one fixed
+# release, `lxc-template`, under a name that never changes
+# (debian-13-wiki_amd64.tar.zst), so its download link never changes either,
+# and a container made from it installs the latest release on first boot
+# through the updater. It is rebuilt automatically when a release raises the
+# middle (or first) number, e.g. v1.4.3 -> v1.5.0, and not for fixes or
+# pre-releases. Tick "Rebuild the LXC template" for any other release that
+# changes the image itself (the build script, its packages, first boot).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create, e.g. v1.2.3 (a tag with a suffix, such as v1.2.3-rc.1, is published as a pre-release)'
+        required: true
+        type: string
+      template:
+        description: 'Rebuild the LXC template even if this release does not raise the middle number (it is rebuilt automatically when it does)'
+        required: false
+        default: false
+        type: boolean
+      suite:
+        description: 'Debian release the container template is built on'
+        required: false
+        default: trixie
+        type: choice
+        options: [trixie, bookworm]
+
+permissions:
+  contents: write # create the release and upload assets
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      APP: wiki
+      VERSION: ${{ inputs.tag || github.ref_name }}
+      SUITE: ${{ inputs.suite || 'trixie' }} # Debian 13 unless told otherwise
+      TEMPLATE_TAG: lxc-template
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13' # Debian 13's Python, which the template runs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install what the tests need
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q poppler-utils
+          python -m pip install --quiet --require-hashes -r requirements.lock
+          python -m pip install --quiet -r requirements-test.txt
+          python -m pip install --quiet --no-deps -e .
+
+      - name: Check the tag
+        run: |
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::release tags must look like v1.2.3 or v1.2.3-rc.1 (got '$VERSION')"
+            exit 1
+          fi
+
+      - name: Find the release before this one
+        # The newest earlier vX.Y.Z tag (pre-releases don't count), or nothing.
+        run: |
+          set -euo pipefail
+          prev=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "$VERSION" | sort -V | tail -n 1 || true)
+          echo "Release before this one: ${prev:-none}"
+          echo "PREV=$prev" >> "$GITHUB_ENV"
+
+      - name: Decide whether to rebuild the LXC template
+        id: template
+        # When asked, or when this release raises the middle (or first) number
+        # over the release before it. Pre-releases only when asked.
+        env:
+          ASKED: ${{ inputs.template && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          build=$ASKED
+          if [ "$build" != true ] && [[ "$VERSION" != *-* ]]; then
+            if [ -z "$PREV" ]; then
+              build=true
+            else
+              minor() { echo "$1" | sed -E 's/^v([0-9]+)\.([0-9]+)\..*/\1 \2/'; }
+              read -r nmaj nmin < <(minor "$VERSION")
+              read -r pmaj pmin < <(minor "$PREV")
+              if (( nmaj > pmaj || (nmaj == pmaj && nmin > pmin) )); then build=true; fi
+            fi
+          fi
+          echo "Rebuild the LXC template: $build"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      - name: Install image build tools
+        if: steps.template.outputs.build == 'true'
+        # mmdebstrap and the TARGET suite's archive keyring come straight from
+        # Debian's servers, checksummed. The runner's own (Ubuntu) keyring
+        # doesn't know a new Debian release's signing keys.
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          get() { curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 --max-time 300 "$1" -o "$2"; }
+          get "https://deb.debian.org/debian/dists/$SUITE/main/binary-all/Packages.xz" "$work/Packages.xz"
+          for pkg in debian-archive-keyring mmdebstrap; do
+            read -r file sum < <(xz -dc "$work/Packages.xz" | awk -v p="$pkg" '
+              $1 == "Package:" { hit = ($2 == p) }
+              hit && $1 == "Filename:" { f = $2 }
+              hit && $1 == "SHA256:" { s = $2 }
+              hit && f && s { print f, s; exit }') || true
+            [ -n "$file" ] || { echo "::error::$pkg not found on deb.debian.org"; exit 1; }
+            get "https://deb.debian.org/debian/$file" "$work/$pkg.deb"
+            echo "$sum  $work/$pkg.deb" | sha256sum -c -
+          done
+          # Its dependencies (perl, apt) are already on the runner.
+          sudo dpkg -i --force-depends "$work/debian-archive-keyring.deb" "$work/mmdebstrap.deb"
+          command -v zstd >/dev/null
+          mmdebstrap --version
+
+      - name: Tests
+        run: make test
+
+      - name: Build the release tarball
+        # → dist/wiki-$VERSION-linux-amd64.tar.gz: the wiki and every dependency
+        #   as wheels checked against requirements.lock, and the deploy scripts.
+        run: make release VERSION="$VERSION"
+
+      - name: Build the LXC template
+        if: steps.template.outputs.build == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p dist/template
+          sudo deploy/lxc-template/build-lxc-template.sh \
+            --suite "$SUITE" --version "$VERSION" --out dist/template \
+            --release "dist/$APP-$VERSION-linux-amd64.tar.gz"
+          sudo chown -R "$(id -u):$(id -g)" dist
+          # Catches an image nobody could log in to, or one with shared secrets,
+          # before it is published. Keep check-template.py in the repository.
+          pip install --quiet zstandard
+          python3 deploy/lxc-template/check-template.py dist/template/*_"$VERSION"_amd64.tar.zst \
+            --require "usr/local/bin/$APP"
+          # First boot and HTTPS inside the image, as CI does.
+          sudo deploy/lxc-template/test-template.sh dist/template/*_"$VERSION"_amd64.tar.zst
+          # The same file name every time, so its download URL never changes.
+          cd dist/template
+          built=$(ls ./*-"$APP"_"$VERSION"_amd64.tar.zst)
+          stable=$(basename "$built" | sed "s/_${VERSION}_/_/")
+          mv "$built" "$stable"
+          sha256sum -- "$stable" > SHA256SUMS
+          cat SHA256SUMS
+          echo "TEMPLATE_FILE=$stable" >> "$GITHUB_ENV"
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum -- "$APP-$VERSION-linux-amd64.tar.gz" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Release notes
+        run: |
+          tpl="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TEMPLATE_TAG"
+          cat > notes.md <<NOTES
+          ## Proxmox LXC template
+
+          The container template is not rebuilt for every release: download it from
+          [the LXC template release]($tpl). A container made from it installs this
+          release (or whatever is newest) on its first boot. Existing containers update
+          from the **Updates** page.
+          NOTES
+          cat notes.md
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=(dist/"$APP-$VERSION"-linux-amd64.tar.gz dist/SHA256SUMS)
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            # A re-run: replace the assets, keep the release.
+            gh release upload "$VERSION" "${assets[@]}" --clobber
+            gh release edit "$VERSION" --notes-file notes.md
+          else
+            prerelease=()
+            [[ "$VERSION" == *-* ]] && prerelease=(--prerelease)
+            gh release create "$VERSION" "${assets[@]}" \
+              --title "$APP $VERSION" --notes-file notes.md --target "$GITHUB_SHA" "${prerelease[@]}"
+          fi
+
+      - name: Publish the LXC template
+        # Into the fixed `lxc-template` release, which must never become the
+        # "latest" release: the updater installs whatever that one is.
+        if: steps.template.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TEMPLATE_TAG/$TEMPLATE_FILE"
+          sum=$(awk '{ print $1 }' dist/template/SHA256SUMS)
+          debian="Debian $([ "$SUITE" = trixie ] && echo 13 || echo 12)"
+          cat > template-notes.md <<NOTES
+          ## Proxmox LXC template ($debian)
+
+          This file keeps the same name and URL from one release to the next. It was last
+          built with $APP $VERSION on $(date -u +%Y-%m-%d); a container made from it installs
+          the latest release on its first boot (watch it on the **Updates** page).
+
+          On the Proxmox host (as root):
+
+          \`\`\`sh
+          wget -O /var/lib/vz/template/cache/$TEMPLATE_FILE $url
+          echo "$sum  /var/lib/vz/template/cache/$TEMPLATE_FILE" | sha256sum -c
+          \`\`\`
+
+          Or **local → CT Templates → Download from URL** with \`$url\`, hash algorithm
+          **SHA-256** and checksum \`$sum\`.
+
+          Create an unprivileged container from it with **nesting** on. To have backups,
+          mount a folder at \`/backup\` before the first start. Start it and open
+          \`https://<container-ip>/\`: the first visit asks you to choose the password.
+          The browser warns about the certificate until this wiki's root certificate
+          (\`http://<container-ip>/ca.crt\`) is installed on the device; compare its
+          fingerprint with the one on the container's console first.
+          NOTES
+          assets=(dist/template/"$TEMPLATE_FILE" dist/template/SHA256SUMS)
+          if gh release view "$TEMPLATE_TAG" >/dev/null 2>&1; then
+            gh release upload "$TEMPLATE_TAG" "${assets[@]}" --clobber
+            gh release edit "$TEMPLATE_TAG" --notes-file template-notes.md --latest=false
+          else
+            gh release create "$TEMPLATE_TAG" "${assets[@]}" --latest=false \
+              --title "$APP LXC template" --notes-file template-notes.md --target "$GITHUB_SHA"
+          fi
