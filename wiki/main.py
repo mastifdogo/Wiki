@@ -263,6 +263,25 @@ def page_restore(slug: str, rev_no: int, con: sqlite3.Connection = Depends(get_d
     return RedirectResponse(f"/p/{page['slug']}", 303)
 
 
+@router.get("/p/{slug}/delete")
+def page_delete_confirm(request: Request, slug: str,
+                        con: sqlite3.Connection = Depends(get_db)):
+    page = find_page(con, slug)
+    return page_html(
+        request, "page_delete.html", page=page,
+        revisions=len(pages.revisions(con, page["id"])),
+        files=len(attachments.for_page(con, page["id"])),
+        backlinks=pages.backlinks(con, page))
+
+
+@router.post("/p/{slug}/delete")
+def page_delete(slug: str, con: sqlite3.Connection = Depends(get_db)):
+    page = find_page(con, slug)
+    for stored in pages.delete(con, page):
+        (get_settings().attachments_dir / stored).unlink(missing_ok=True)
+    return RedirectResponse("/pages", 303)
+
+
 # ---------------------------------------------------------------- attachments
 
 @router.post("/p/{slug}/attachments")

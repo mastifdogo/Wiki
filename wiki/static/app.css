@@ -52,7 +52,9 @@ label.check { font-weight: 400; display: flex; gap: .5rem; align-items: baseline
 .button.small { padding: .25rem .7rem; font-size: .9rem; }
 button.link { font: inherit; background: none; border: 0; padding: 0; color: var(--accent);
   text-decoration: underline; cursor: pointer; }
-button.danger { color: var(--wanted); }
+button.danger, a.danger { color: var(--wanted); }
+.button.danger { background: var(--wanted); color: var(--bg); }
+.deletelink { margin-top: 2.5rem; }
 
 .muted { color: var(--muted); font-size: .9rem; font-weight: 400; }
 .hint { margin: .3rem 0 0; }

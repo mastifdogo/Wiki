@@ -109,6 +109,25 @@ def save(con: sqlite3.Connection, *, page_id: int | None, title: str, body: str,
     return get_by_id(con, page_id)
 
 
+def delete(con: sqlite3.Connection, page: sqlite3.Row) -> list[str]:
+    """Remove a page with its history, tags, redirects and attachment records.
+    Returns the stored names of its attachment files, for the caller to remove.
+    Links to it from other pages stay as written and show up as wanted."""
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        files = [r["stored_name"] for r in con.execute(
+            "SELECT stored_name FROM attachments WHERE page_id = ?", (page["id"],))]
+        con.execute("DELETE FROM links WHERE src_kind = 'page' AND src_id = ?", (page["id"],))
+        con.execute("DELETE FROM pages_fts WHERE rowid = ?", (page["id"],))
+        con.execute("DELETE FROM pages WHERE id = ?", (page["id"],))  # cascades
+        con.execute("COMMIT")
+    except BaseException:
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        raise
+    return files
+
+
 def set_links(con: sqlite3.Connection, src_kind: str, src_id: int,
               links: list[WikiLink]) -> None:
     con.execute("DELETE FROM links WHERE src_kind = ? AND src_id = ?", (src_kind, src_id))

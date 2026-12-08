@@ -35,6 +35,7 @@
 {% if page %}
   {% set file_error = "" %}
   {% include "_attachments.html" %}
+  <p class="deletelink"><a class="danger" href="/p/{{ page.slug }}/delete">Delete this page…</a></p>
 {% else %}
   <p class="muted">Images can be attached after the first save.</p>
 {% endif %}

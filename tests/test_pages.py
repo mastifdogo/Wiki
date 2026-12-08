@@ -165,3 +165,26 @@ def test_attachments(client, con, tmp_path):
     assert client.post("/attachments/1/delete").status_code == 200
     assert list((tmp_path / "media" / "attachments").iterdir()) == []
     assert client.get("/media/attachments/1/My-Photo.png").status_code == 404
+
+
+def test_delete_page(client, con, tmp_path):
+    save(client, "Soup", "parsnip", tags="dinner")
+    save(client, "Home", "[[Soup]]")
+    pid = con.execute("SELECT id FROM pages WHERE slug='soup'").fetchone()["id"]
+    save(client, "Tomato Soup", "parsnip [[Home]]", page_id=pid, base_rev=1)
+    client.post("/p/tomato-soup/attachments", files={"file": ("a.png", _png(), "image/png")})
+    r = client.get("/p/tomato-soup/delete")
+    assert r.status_code == 200 and "all 2 revisions" in r.text and "1 attached image" in r.text
+    assert con.execute("SELECT COUNT(*) FROM pages").fetchone()[0] == 2  # GET deletes nothing
+    assert client.post("/p/tomato-soup/delete").headers["location"] == "/pages"
+    assert client.get("/p/tomato-soup").status_code == 404
+    assert client.get("/p/soup").status_code == 404  # the redirect went with it
+    for table in ("page_revisions", "page_tags", "redirects", "attachments"):
+        assert con.execute(f"SELECT COUNT(*) FROM {table} WHERE page_id = ?", (pid,)).fetchone()[0] == 0
+    assert list((tmp_path / "media" / "attachments").iterdir()) == []
+    assert "/p/tomato-soup" not in client.get("/search?q=parsnip").text
+    # The link on Home is now a wanted page, and Home has lost its backlink.
+    assert "Soup" in client.get("/wanted").text
+    assert "None yet" in client.get("/p/home").text
+    # The name is free again.
+    assert save(client, "Soup", "new").status_code == 303
