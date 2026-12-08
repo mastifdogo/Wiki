@@ -28,6 +28,7 @@ getent passwd "$APP" >/dev/null || useradd --system --uid "$APP_UID" --gid "$APP
 # --- Directories: who may write what ---------------------------------------------
 install -d -m 0755 "$ETC"                                    # holds a 0640 env file; the root certificate is public
 install -d -m 0750 -o "$APP" -g "$APP" "$DATA" "$DATA/media"
+install -d -m 0700 -o "$APP" -g "$APP" "$ETC/docwiki"         # the DocWiki address, token and root: the wiki's alone
 install -d -m 0750 -o "$APP" -g "$APP" "$DATA/update-config"  # the wiki asks here: run-now, auto
 install -d -m 0750 -o root -g "$APP" "$DATA/update-status"    # the updater answers here
 install -d -m 0700 -o root -g root "/var/cache/$APP-update"   # downloads, the previous version
@@ -49,11 +50,12 @@ install -m 0755 "$here/deploy/wiki-update" /usr/local/sbin/wiki-update
 install -m 0755 "$here/deploy/wiki-tls" /usr/local/sbin/wiki-tls
 install -m 0755 "$here/deploy/wiki-motd" /usr/local/sbin/wiki-motd
 for unit in wiki.service wiki-worker.service wiki-backup.service wiki-backup.timer \
-	wiki-update.service wiki-update.timer wiki-update.path wiki-motd.service; do
+	wiki-update.service wiki-update.timer wiki-update.path wiki-motd.service \
+	wiki-sync.service wiki-sync.timer; do
 	install -m 0644 "$here/deploy/$unit" "/etc/systemd/system/$unit"
 done
 systemctl enable wiki.service wiki-worker.service wiki-backup.timer wiki-update.timer \
-	wiki-update.path wiki-motd.service >/dev/null 2>&1 || log "could not enable the units (no systemd here?)"
+	wiki-update.path wiki-motd.service wiki-sync.timer >/dev/null 2>&1 || log "could not enable the units (no systemd here?)"
 
 # --- Where updates come from: root's file, never the wiki's -----------------------------
 if [ -n "${WIKI_UPDATE_REPO:-}" ] || [ ! -s "$ETC/update-repo" ]; then
@@ -79,9 +81,10 @@ RECIPE_SPEND_CAP_USD=10
 RECIPE_PRICE_INPUT_PER_MTOK=2
 RECIPE_PRICE_OUTPUT_PER_MTOK=10
 
-# DocWiki's root certificate (public). The address and token are saved by
-# `wiki connect` in /etc/wiki/connect.env.
-DOCWIKI_CA=/etc/wiki/docwiki-ca.crt
+# DocWiki: connect on the Settings page or with `wiki connect`. The address
+# and token are saved in /etc/wiki/docwiki/connect.env (the wiki's user only),
+# its root certificate here:
+DOCWIKI_CA=/etc/wiki/docwiki/docwiki-ca.crt
 ENV
 chmod 0644 "/usr/local/share/$APP/wiki.env.example"
 # A manual install on a machine that is not a container made from the template:

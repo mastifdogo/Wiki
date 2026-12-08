@@ -41,6 +41,13 @@
     <a href="{% if page %}/p/{{ page.slug }}{% else %}/pages{% endif %}">Cancel</a>
   </div>
 </form>
+<details class="docpick">
+  <summary>Insert a document from DocWiki</summary>
+  <input type="search" name="q" aria-label="Search documents to insert" placeholder="Search documents"
+    hx-get="/docs/pick" hx-trigger="input changed delay:400ms, search" hx-target="#docpick-results">
+  <div id="docpick-results" aria-live="polite"></div>
+  <p class="muted hint">Inserts <code>[[doc:12]]</code> at the cursor; it shows as the document's title and date. Write <code>[[doc:12|your words]]</code> to choose the words.</p>
+</details>
 {% if page %}
   {% set file_error = "" %}
   {% include "_attachments.html" %}

@@ -1,0 +1,67 @@
+{% set section = "settings" %}
+{% extends "base.html" %}
+{% block title %}DocWiki · Settings{% endblock %}
+{% block main %}
+<p><a href="/settings">‹ Settings</a></p>
+<h1>DocWiki</h1>
+<p class="muted">DocWiki is the separate archive that keeps your documents. This wiki only reads from it, through its API: it never changes, uploads or deletes anything there.</p>
+{% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
+{% if request.query_params.get("connected") and dw.status %}<div class="notice ok">Connected. DocWiki answered with the status below.</div>{% endif %}
+{% if error %}{% if error is string %}<div class="notice error" role="alert">{{ error }}</div>{% else %}{% set p = error %}{% include "_docwiki_problem.html" %}{% endif %}{% endif %}
+
+{% if dw.connected %}
+<div class="card" id="state">
+  <h2>Connection</h2>
+  <p>Address <span class="mono">{{ dw.url }}</span></p>
+  {% if dw.problem %}{% set p = dw.problem %}{% include "_docwiki_problem.html" %}{% endif %}
+  {% if dw.root_warning %}<div class="notice error" role="alert">{{ dw.root_warning|ticks }}</div>{% endif %}
+  {% if dw.status %}{% set st = dw.status %}
+  <p><span class="badge ok">Connected</span> DocWiki {{ st.version }}, API {{ st.api_version }}</p>
+  <dl class="facts">
+    <div><dt>Storage (NAS)</dt><dd>{% if st.nas.ok %}available{% else %}<span class="badge warn">away</span> {{ st.nas.reason }}{% endif %}</dd></div>
+    <div><dt>Documents</dt><dd>{{ st.documents.done }} done{% if st.documents.pending %}, {{ st.documents.pending }} waiting{% endif %}</dd></div>
+    <div><dt>Claude in DocWiki</dt><dd>{{ {"ok": "available", "no_key": "no API key there", "cap": "spending limit reached"}.get(st.claude.state, st.claude.state) }}</dd></div>
+  </dl>
+  {% if not st.nas.ok %}<p class="muted small">While the storage is away, text and search still work; scans and files show “file temporarily unavailable”.</p>{% endif %}
+  {% endif %}
+  <p class="muted small">List of documents kept here: {{ dw.count }}.
+    {% if dw.sync.last_ok %}Last brought up to date {{ dw.sync.last_ok[:16]|replace("T", " ") }} UTC.{% else %}Not read yet.{% endif %}
+    {% if dw.sync and dw.sync.ok == false %}<strong>The last try failed: {{ dw.sync.message }}.</strong>{% endif %}
+    It is checked every few minutes.</p>
+  {% if dw.trusted %}<p class="muted small">Trusted root certificate, SHA-256:</p><p class="mono small fingerprint">{{ dw.trusted }}</p>{% endif %}
+  <div class="toolbar">
+    <form method="post" action="/settings/docwiki/check"><button class="primary" title="Ask DocWiki for its status now and bring the list of documents up to date">Check now</button></form>
+    <form method="post" action="/settings/docwiki/disconnect"><button class="danger" title="Forget the address and token. The list of document titles stays.">Disconnect</button></form>
+  </div>
+</div>
+{% endif %}
+
+<div class="card" id="connect">
+  <h2>{% if dw.connected %}Connect again{% else %}Connect{% endif %}</h2>
+  {% if dw.connected %}<p class="muted small">Needed after DocWiki was rebuilt (it then has a new root certificate), its address changed, or the token was replaced.</p>{% endif %}
+  <form method="post" action="/settings/docwiki/root">
+    <label>1. DocWiki's address
+      <input type="text" name="address" inputmode="url" placeholder="https://dms.lan" value="{{ address or (pending.url if pending else dw.url) }}" required></label>
+    <p class="muted small">Always https, and a name its certificate covers.</p>
+    <p><button{% if not pending %} class="primary"{% endif %}>Fetch its root certificate</button></p>
+  </form>
+</div>
+
+{% if pending %}
+<div class="card" id="confirm">
+  <h2>2. Is this DocWiki's certificate?</h2>
+  <p>Fetched from <span class="mono">{{ pending.from }}</span>. Fetched this way it proves nothing yet. Its SHA-256 fingerprint is:</p>
+  <p class="mono fingerprint" id="pending-fingerprint">{{ pending.fingerprint }}</p>
+  <p>On the DocWiki machine's console, run <code>docwiki doctor</code> (or read its login message) and compare the fingerprint it shows with this one, character by character.</p>
+  <form method="post" action="/settings/docwiki/connect" autocomplete="off">
+    <input type="hidden" name="shown" value="{{ pending.fingerprint }}">
+    <label class="inline"><input type="checkbox" name="confirmed" value="yes" required> I compared it with DocWiki's console and it is the same</label>
+    <label>3. Token
+      <input type="password" name="token" autocomplete="off" required></label>
+    <p class="muted small">Create it on the DocWiki machine with <code>{{ dw.token_command }}</code>. It is shown there once. Here it is saved where only the wiki can read it, and never shown again.</p>
+    <p><button class="primary">Trust this certificate and connect</button></p>
+  </form>
+  <form method="post" action="/settings/docwiki/cancel"><button class="link">Cancel</button></form>
+</div>
+{% endif %}
+{% endblock %}

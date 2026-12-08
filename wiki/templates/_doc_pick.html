@@ -1,0 +1,9 @@
+{% if not connected %}<p class="muted">DocWiki is not connected. <a href="/settings/docwiki">Connect it</a> to insert documents.</p>
+{% elif q.strip() %}
+  {% if problem %}{% set p = problem %}{% include "_docwiki_problem.html" %}{% endif %}
+  {% if titles_only and results %}<p class="muted hint">Matches in titles this wiki remembers:</p>{% endif %}
+  {% if results %}<ul class="results pick">
+  {% for d in results %}<li><button type="button" data-insert="[[doc:{{ d.id }}]]" title="Insert a link to this document at the cursor">Insert</button> {% include "_doc_row.html" %}
+    {% if d.snippet %}<p>{{ d.snippet }}</p>{% endif %}</li>{% endfor %}
+  </ul>{% elif not problem %}<p class="muted">No document matches.</p>{% endif %}
+{% endif %}

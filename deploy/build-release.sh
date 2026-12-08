@@ -24,7 +24,7 @@ cp requirements.lock "$out/"
 echo "$VERSION" >"$out/VERSION"
 for f in install.sh wiki-update wiki-tls wiki-motd wiki.service wiki-worker.service \
 	wiki-backup.service wiki-backup.timer wiki-update.service wiki-update.timer \
-	wiki-update.path wiki-motd.service; do
+	wiki-update.path wiki-motd.service wiki-sync.service wiki-sync.timer; do
 	cp "deploy/$f" "$out/deploy/"
 done
 tar -czf "dist/$name.tar.gz" -C dist --owner=0 --group=0 "$name"

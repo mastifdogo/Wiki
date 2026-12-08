@@ -1,0 +1,25 @@
+{% set section = "docs" %}
+{% extends "base.html" %}
+{% block title %}Documents · Wiki{% endblock %}
+{% block main %}
+<div class="titlebar"><h1>Documents{% if tag %} tagged “{{ tag }}”{% endif %}</h1></div>
+{% if not connected and not total %}
+<div class="notice">The documents live in DocWiki, a separate archive. <a href="/settings/docwiki">Connect it</a> to link to them, read them here and search them.</div>
+{% else %}
+{% if not connected %}<div class="notice warn">DocWiki is not connected. This is the list from when it last was. <a href="/settings/docwiki">DocWiki settings</a></div>
+{% elif sync and sync.ok == false %}<div class="notice warn">The list could not be brought up to date: {{ sync.message }}. <a href="/settings/docwiki">DocWiki settings</a></div>{% endif %}
+<form action="/docs" class="bigsearch">
+  {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" aria-label="Filter by title" placeholder="Filter by title">
+  <button>Filter</button>
+</form>
+<p class="muted hint">This list knows titles, dates and tags only. To search inside the documents, use the search box at the top.</p>
+{% if tags %}<p class="tags">{% if tag %}<a class="tag" href="/docs">all</a>{% endif %}{% for name, n in tags %}<a class="tag" href="/docs?tag={{ name|urlencode }}"{% if name == tag %} aria-current="true"{% endif %}>{{ name }} <span class="muted">{{ n }}</span></a>{% endfor %}</p>{% endif %}
+{% if docs %}
+<ul class="results doclist">
+  {% for d in docs %}<li>{% include "_doc_row.html" %}</li>{% endfor %}
+</ul>
+{% else %}<p class="muted">No document{% if q or tag %} matches{% else %}s yet{% endif %}.</p>{% endif %}
+<p class="muted small">{{ total }} documents known{% if sync and sync.last_ok %}, list updated {{ sync.last_ok[:16]|replace("T", " ") }} UTC{% endif %}. Cite one in a page with <code>[[doc:12]]</code>.</p>
+{% endif %}
+{% endblock %}

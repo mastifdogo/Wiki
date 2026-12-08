@@ -125,7 +125,9 @@ def main():
     if pki:
         problems.append(f"a Caddy certificate authority or Caddy data is in the image ({pki[0]}): every container would share its key. It must be created at first boot.")
     for n, why in (("etc/wiki/wiki.env", "the settings file is written at first boot"),
+                   ("etc/wiki/docwiki/connect.env", "the DocWiki address and token must never be in the image"),
                    ("etc/wiki/connect.env", "the DocWiki address and token must never be in the image"),
+                   ("etc/wiki/docwiki/docwiki-ca.crt", "DocWiki's root certificate is saved by `wiki connect`"),
                    ("etc/wiki/docwiki-ca.crt", "DocWiki's root certificate is saved by `wiki connect`"),
                    ("etc/wiki/wiki-ca.crt", "this is a copy of a certificate authority's root"),
                    ("etc/wiki/provisioned", "first boot would be skipped"),

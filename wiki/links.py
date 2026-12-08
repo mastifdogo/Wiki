@@ -29,8 +29,13 @@ def resolver(con: sqlite3.Connection):
     """Turns [[Name]] and [[recipe:Name]] into links; missing ones get the
     'wanted' style and lead to the form that creates them."""
     def resolve(link: WikiLink):
+        if link.kind == "doc":
+            from .docwiki import documents
+            words, known, local_only = documents.link_text(con, int(link.key))
+            css = "wikilink doclink" + ("" if known else " unknown") + (" localonly" if local_only else "")
+            return f"/doc/{link.key}", link.label or words, css
         if link.kind not in URL:
-            return None  # documents arrive with the DocWiki milestone
+            return None
         row = find(con, link.kind, link.key)
         text = link.label or link.name
         if row:

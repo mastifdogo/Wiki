@@ -29,5 +29,21 @@
   </ul>
   {% else %}<p class="muted">No recipe matches.</p>{% endif %}
 </section>
+<section aria-labelledby="g-docs">
+  <h2 id="g-docs">Documents in DocWiki</h2>
+  {% if not docwiki_connected %}<p class="muted">DocWiki is not connected, so documents are not searched. <a href="/settings/docwiki">Connect it</a></p>
+  {% else %}
+  {% if doc_problem %}{% set p = doc_problem %}{% include "_docwiki_problem.html" %}{% endif %}
+  {% if doc_titles_only and doc_results %}<p class="muted hint">The documents' text could not be searched. These match by title, from the list this wiki keeps:</p>{% endif %}
+  {% if doc_results %}
+  <ul class="results">
+    {% for d in doc_results %}
+    <li>{% include "_doc_row.html" %}
+      {% if d.snippet %}<p>{{ d.snippet }}</p>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% elif not doc_problem %}<p class="muted">No document matches.</p>{% endif %}
+  {% endif %}
+</section>
 {% endif %}
 {% endblock %}

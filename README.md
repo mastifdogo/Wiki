@@ -69,6 +69,39 @@ A container made from the template installs the newest release by itself on
 its first start (it needs to reach github.com). Later updates: the **Updates**
 page.
 
+### Connecting DocWiki
+
+The wiki works without DocWiki. To link the document archive, open
+**Settings → DocWiki** in the browser, or run this in the container:
+
+```bash
+wiki connect
+```
+
+Either way the steps are the same:
+
+1. DocWiki's address, always `https://` and a name its certificate covers
+   (for example `https://dms.lan`).
+2. The wiki fetches DocWiki's root certificate from `http://<name>/ca.crt`
+   and shows its SHA-256 fingerprint. Compare it with what `docwiki doctor`
+   prints on the DocWiki machine's console. Nothing is trusted until you
+   confirm they are the same.
+3. A token. Create it on the DocWiki machine, where it is shown once:
+
+   ```bash
+   docwiki api-token create wiki
+   ```
+
+4. The wiki asks DocWiki for its status and shows it. Only if that works is
+   anything saved: the address and token in `/etc/wiki/docwiki/connect.env`
+   (readable by the wiki's user only), the root certificate beside it.
+
+After that `[[doc:12]]` in a page shows the document's title and date, each
+document has a page here with its text and scans, and the search box also
+searches the documents. The wiki only reads from DocWiki. If DocWiki is
+rebuilt it has a new root certificate: connect again and confirm the new
+fingerprint.
+
 ### On a phone
 
 Photographing recipes with the capture app, trusting the certificate on iOS
@@ -83,6 +116,8 @@ and Android, and reaching the wiki through Tailscale: [docs/phone.md](docs/phone
 | `wiki doctor` | checks the installation and prints the certificate fingerprint |
 | `wiki-tls add-name NAME` | adds a name or address the certificate covers (a Tailscale name, for example) |
 | `wiki reset-admin-password` | forgets the password; the web page then asks for a new one |
+| `wiki connect` | links DocWiki: address, certificate fingerprint, token |
+| `wiki sync` | brings the list of DocWiki documents up to date now (a timer does this every five minutes) |
 | `wiki backup` | makes a backup to `/backup` now |
 | `wiki export FILE` / `wiki import FILE` | everything in one file, and back (stop the wiki before importing) |
 

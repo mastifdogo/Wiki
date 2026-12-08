@@ -1,0 +1,21 @@
+# /etc/systemd/system/wiki-sync.service: one poll of DocWiki for documents
+# that changed, to keep the wiki's list of titles in step. Does nothing while
+# DocWiki is not connected, and stops asking after a rejected token.
+[Unit]
+Description=Wiki: bring the list of DocWiki documents up to date
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=wiki
+Group=wiki
+EnvironmentFile=/etc/wiki/wiki.env
+ExecStart=/usr/local/bin/wiki sync
+UMask=0027
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/wiki
+ProtectHome=yes
+PrivateTmp=yes

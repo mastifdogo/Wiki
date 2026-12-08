@@ -23,6 +23,14 @@
   <p>This month: ${{ "%.2f"|format(budget.spent) }} of the ${{ "%.2f"|format(budget.cap) }} cap.</p>
 </div>
 <div class="card">
+  <h2>DocWiki</h2>
+  {% if dw.connected %}
+    {% if dw.problem %}<p><span class="badge danger">{{ dw.problem.title }}</span></p>
+    {% else %}<p><span class="badge ok">Connected</span> <span class="mono">{{ dw.url }}</span> · {{ dw.count }} documents known</p>{% endif %}
+  {% else %}<p><span class="badge">Not connected</span> Pages and recipes work without it. Connecting adds document links, document pages and searching the documents.</p>{% endif %}
+  <p><a class="button" href="/settings/docwiki">DocWiki settings</a></p>
+</div>
+<div class="card">
   <h2>Backups</h2>
   {% if st.backup_problem %}<div class="notice warn">{{ st.backup_problem }}</div>
   {% elif st.backup_last %}<p><span class="badge {{ 'ok' if st.backup_last.ok else 'danger' }}">{{ 'Working' if st.backup_last.ok else 'Failed' }}</span> {{ st.backup_last.message }} <span class="muted small">{{ st.backup_last.at[:16]|replace('T', ' ') }} UTC</span></p>

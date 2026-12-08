@@ -15,6 +15,7 @@ from .config import get_settings
 from .db import connect, get_db
 from .markdown import slugify
 from .recipes import store as recipe_store
+from .docwiki.routes import router as docwiki_router
 from .extract.routes import router as import_router
 from .recipes.routes import router as recipes_router
 from .web import HERE, page_html
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
 
     app.include_router(router)
     app.include_router(import_router)
+    app.include_router(docwiki_router)
     app.include_router(recipes_router)
     return app
 
@@ -232,7 +234,9 @@ def password_change(request: Request, current: str = Form(""), new: str = Form("
 def settings_page(request: Request, con: sqlite3.Connection = Depends(get_db)):
     from .extract.routes import budget
     from . import status
-    return page_html(request, "settings.html", budget=budget(con), st=status.report(con))
+    from .docwiki.routes import view as docwiki_view
+    return page_html(request, "settings.html", budget=budget(con), st=status.report(con),
+                     dw=docwiki_view(con))
 
 
 @router.get("/updates")
@@ -499,10 +503,14 @@ def tag_view(request: Request, tag: str, con: sqlite3.Connection = Depends(get_d
 
 @router.get("/search")
 def search(request: Request, q: str = "", con: sqlite3.Connection = Depends(get_db)):
+    from .docwiki import connection as dw_connection, documents as dw_documents
     has_q = bool(q.strip())
+    docs, doc_problem, titles_only = dw_documents.search(con, q) if has_q else ([], None, False)
     return page_html(request, "search.html", q=q,
                      page_results=pages.search(con, q) if has_q else [],
-                     recipe_results=recipe_store.search(con, q) if has_q else [])
+                     recipe_results=recipe_store.search(con, q) if has_q else [],
+                     doc_results=docs, doc_problem=doc_problem, doc_titles_only=titles_only,
+                     docwiki_connected=dw_connection.config() is not None)
 
 
 app = create_app()
