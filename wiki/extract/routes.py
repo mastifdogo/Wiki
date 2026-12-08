@@ -28,7 +28,7 @@ def find(con: sqlite3.Connection, import_id: int) -> sqlite3.Row:
 
 def budget(con: sqlite3.Connection) -> dict:
     s = get_settings()
-    return {"has_key": bool(s.anthropic_api_key), "cap": s.spend_cap_usd,
+    return {"has_key": bool(s.anthropic_api_key), "key_from": s.key_from, "cap": s.spend_cap_usd,
             "spent": imports.spent_this_month(con), "model": s.recipe_model,
             "blocked": imports.blocked_reason(con, s)}
 

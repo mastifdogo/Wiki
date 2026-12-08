@@ -1,6 +1,6 @@
 """The recipe extractor must have no way to receive document text.
 
-Checked by reading the source: nothing under wiki/extract imports DocWiki
+Checked by reading the source: nothing under wiki/extract imports DMS
 code, and nothing outside wiki/extract/claude.py imports the Claude SDK."""
 import ast
 from pathlib import Path

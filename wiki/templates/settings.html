@@ -16,26 +16,47 @@
     <label><input type="radio" name="theme" value="dark"> Dark</label>
   </div>
 </div>
-<div class="card">
+<div class="card" id="claude">
   <h2>Reading recipes with Claude</h2>
-  {% if budget.has_key %}<p><span class="badge ok">API key set</span> Model <span class="mono">{{ budget.model }}</span>.</p>
-  {% else %}<p><span class="badge warn">No API key</span> Recipe photos cannot be read until <code>ANTHROPIC_API_KEY</code> is set in <code>/etc/wiki/wiki.env</code> and the wiki is restarted. Typing recipes in by hand works without it.</p>{% endif %}
+  {% if said %}<div class="notice ok">{{ said }}</div>{% endif %}
+  {% if claude_error %}<div class="notice warn" role="alert">{{ claude_error }}</div>{% endif %}
+  {% if budget.has_key %}<p><span class="badge ok">API key set</span> Model <span class="mono">{{ budget.model }}</span>.
+    {% if budget.key_from == "file" %}<span class="muted small">The key comes from <code>/etc/wiki/wiki.env</code>. A key saved here is used instead of it.</span>{% endif %}</p>
+  {% else %}<p><span class="badge warn">No API key</span> Recipe photos, pasted text and recipe web pages cannot be read until a key is saved here. Typing recipes in by hand works without it.</p>{% endif %}
+  <form method="post" action="/settings/claude" class="stack" autocomplete="off">
+    <label for="api_key">{{ "Replace the API key" if budget.key_from == "page" else "Anthropic API key" }}</label>
+    <div class="keyrow">
+      <input type="password" id="api_key" name="api_key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…" required>
+      <button class="button primary" name="action" value="key">Save key</button>
+    </div>
+    <p class="muted small">Create one at console.anthropic.com. The key is kept in a folder only the wiki can read. It is never shown again here, never logged and never in a backup, so keep your own copy. Saving asks the Claude API once whether it accepts the key.</p>
+  </form>
+  {% if budget.key_from == "page" %}<form method="post" action="/settings/claude"><button class="button danger" name="action" value="remove">Forget the saved key</button></form>{% endif %}
   <p>This month: ${{ "%.2f"|format(budget.spent) }} of the ${{ "%.2f"|format(budget.cap) }} cap.</p>
+  <form method="post" action="/settings/claude" class="stack">
+    <label for="cap">Most to spend in a calendar month, in US dollars</label>
+    <div class="keyrow">
+      <input type="number" id="cap" name="cap" min="0" max="1000" step="0.5" value="{{ "%.2f"|format(budget.cap) }}" inputmode="decimal" required>
+      <button class="button" name="action" value="cap">Save cap</button>
+    </div>
+    <p class="muted small">When the cap is reached, imports wait until next month or until it is raised. Reading one recipe usually costs a cent or two. The last call before the cap can go slightly over it. 0 stops all reading.</p>
+  </form>
+  <p class="muted small">Recipe photos, pasted recipe text and the text of a recipe web page are the only things this wiki sends to an outside service.</p>
 </div>
 <div class="card">
-  <h2>DocWiki</h2>
+  <h2>DMS</h2>
   {% if dw.connected %}
     {% if dw.problem %}<p><span class="badge danger">{{ dw.problem.title }}</span></p>
     {% else %}<p><span class="badge ok">Connected</span> <span class="mono">{{ dw.url }}</span> · {{ dw.count }} documents known</p>{% endif %}
   {% else %}<p><span class="badge">Not connected</span> Pages and recipes work without it. Connecting adds document links, document pages and searching the documents.</p>{% endif %}
-  <p><a class="button" href="/settings/docwiki">DocWiki settings</a></p>
+  <p><a class="button" href="/settings/docwiki">DMS settings</a></p>
 </div>
 <div class="card">
   <h2>Backups</h2>
   {% if st.backup_problem %}<div class="notice warn">{{ st.backup_problem }}</div>
   {% elif st.backup_last %}<p><span class="badge {{ 'ok' if st.backup_last.ok else 'danger' }}">{{ 'Working' if st.backup_last.ok else 'Failed' }}</span> {{ st.backup_last.message }} <span class="muted small">{{ st.backup_last.at[:16]|replace('T', ' ') }} UTC</span></p>
   {% else %}<p>Backups go to <code>{{ st.backup_dir }}</code> every night. None has been made yet.</p>{% endif %}
-  <p class="muted small">A backup holds the pages, recipes, photos and attachments. It never holds the DocWiki token, the API key or this wiki's certificate key.</p>
+  <p class="muted small">A backup holds the pages, recipes, photos and attachments. It never holds the DMS token, the API key or this wiki's certificate key.</p>
 </div>
 <div class="card">
   <h2>This wiki</h2>

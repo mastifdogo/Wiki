@@ -10,7 +10,7 @@ from markupsafe import Markup
 from . import connection, mirror
 from .connection import Problem, Unavailable
 
-UNREAD = "[?]"      # DocWiki's mark for a character nobody could read. Shown, never repaired.
+UNREAD = "[?]"      # DMS's mark for a character nobody could read. Shown, never repaired.
 
 
 def mark_unread(text: str) -> Markup:
@@ -20,7 +20,7 @@ def mark_unread(text: str) -> Markup:
 
 
 def safe_snippet(snippet_html: str, snippet: str = "") -> Markup:
-    """DocWiki says snippet_html is escaped apart from <mark>. Not taken on
+    """DMS says snippet_html is escaped apart from <mark>. Not taken on
     trust: everything is escaped again here, and only the marks put back."""
     if not snippet_html:
         return mark_unread(snippet)
@@ -43,7 +43,7 @@ def brief(doc: dict) -> dict:
 
 
 def search(con: sqlite3.Connection, q: str, limit: int = 20) -> tuple[list[dict], Problem | None, bool]:
-    """(results, problem, titles_only). The words are searched in DocWiki, which
+    """(results, problem, titles_only). The words are searched in DMS, which
     holds the text. If it cannot be asked, titles from the mirror are searched
     instead and the problem is returned to be shown beside them."""
     if connection.config() is None:
@@ -53,7 +53,7 @@ def search(con: sqlite3.Connection, q: str, limit: int = 20) -> tuple[list[dict]
                                timeout=15)
     except Unavailable as exc:
         return [brief(d) for d in mirror.listing(con, words=q, limit=limit)], exc.problem, True
-    for doc in docs:                    # what DocWiki just said is newer than the mirror
+    for doc in docs:                    # what DMS just said is newer than the mirror
         mirror.upsert(con, doc)
     con.commit()
     return [brief(d) for d in docs], None, False

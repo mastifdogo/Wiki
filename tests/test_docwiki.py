@@ -1,4 +1,4 @@
-"""The DocWiki connection, against the fake DocWiki (HTTPS, test root).
+"""The DMS connection, against the fake DMS (HTTPS, test root).
 
 Ask and summaries are never called here."""
 import logging
@@ -36,9 +36,9 @@ def test_connect_on_the_settings_page(client, docwiki, con, caplog):
     r = client.post("/settings/docwiki/root", data={"address": docwiki.url})
     assert r.status_code == 303
     page = client.get("/settings/docwiki").text
-    assert docwiki.root_sha256 in page and "docwiki doctor" in page and "docwiki api-token create wiki" in page
+    assert docwiki.root_sha256 in page and "dms doctor" in page and "dms api-token create wiki" in page
     assert connection.config() is None and not connection.ca_path().exists()     # nothing trusted yet
-    assert docwiki.requests == []                                                # and DocWiki's API not touched
+    assert docwiki.requests == []                                                # and DMS's API not touched
 
     # Without the confirmation nothing is saved, whatever the token.
     r = client.post("/settings/docwiki/connect", data={"token": docwiki.token, "shown": docwiki.root_sha256})
@@ -73,13 +73,13 @@ def test_connect_on_the_console(con, docwiki, monkeypatch, capsys):
     monkeypatch.setattr("getpass.getpass", lambda prompt="": docwiki.token)
     assert cli.main(["connect", docwiki.url]) == 1                  # fingerprint not confirmed
     out = capsys.readouterr()
-    assert docwiki.root_sha256 in out.out and "docwiki doctor" in out.out
+    assert docwiki.root_sha256 in out.out and "dms doctor" in out.out
     assert "Nothing was trusted or saved" in out.err and connection.config() is None
 
     answers = iter(["yes"])
     assert cli.main(["connect", docwiki.url]) == 0
     out = capsys.readouterr()
-    assert "docwiki api-token create wiki" in out.out and "Connected to" in out.out and "2 documents read" in out.out
+    assert "dms api-token create wiki" in out.out and "Connected to" in out.out and "2 documents read" in out.out
     assert docwiki.token not in out.out + out.err
     assert connection.config().token == docwiki.token
 
@@ -94,7 +94,7 @@ def test_works_with_no_docwiki_at_all(client):
     save(client, "Home", "See [[doc:5]] and [[doc:5|the letter]].")
     page = client.get("/p/home").text
     assert 'href="/doc/5">Document 5</a>' in page and ">the letter</a>" in page
-    assert "DocWiki is not connected" in client.get("/search?q=home").text
+    assert "DMS is not connected" in client.get("/search?q=home").text
     assert "Connect it" in client.get("/docs").text
     assert problem_kind(client.get("/doc/5").text) == ["not_connected"]
 
@@ -139,9 +139,9 @@ def test_root_changed_after_a_rebuild(client, linked, con):
     assert linked.root_sha256 != old
     r = client.get("/doc/1")
     assert problem_kind(r.text) == ["certificate"]
-    page = client.get("/settings/docwiki").text         # Settings looks at DocWiki's public /ca.crt too
-    assert "FOUND: DocWiki now serves a different root certificate" in page
-    assert old in page and linked.root_sha256 in page and "docwiki doctor" in page
+    page = client.get("/settings/docwiki").text         # Settings looks at DMS's public /ca.crt too
+    assert "FOUND: DMS now serves a different root certificate" in page
+    assert old in page and linked.root_sha256 in page and "dms doctor" in page
     r = mirror.sync(con)
     assert r["ok"] is False and r["kind"] == "certificate" and any(c.startswith("FOUND") for c in r["causes"])
     assert linked.requests == []
@@ -213,7 +213,7 @@ def test_document_page(client, linked):
     assert '4<mark class="unread" title="Could not be read">[?]</mark>71' in r.text
     assert "&lt;b&gt;bold&lt;/b&gt;" in r.text and "<b>bold</b>" not in r.text
     assert 'src="/doc/1/page/1/image"' in r.text
-    assert f'href="{linked.url}/documents/1"' in r.text         # DocWiki's own page (links.web)
+    assert f'href="{linked.url}/documents/1"' in r.text         # DMS's own page (links.web)
     assert '<a href="/p/bills">Bills</a>' in r.text             # cited from
     assert "/api/v1" not in r.text and linked.token not in r.text
     assert client.get("/doc/99").status_code == 404
@@ -314,7 +314,7 @@ def test_search_has_three_labelled_groups(client, linked):
     pages, recipes, docs = re.split(r'<h2 id="g-\w+">', page)[1:]
     assert 'href="/p/garden"' in pages and 'href="/r/barley-water"' in recipes
     assert 'href="/doc/1"' in docs and "<mark>water</mark> charge is 87.40 euros" in docs
-    # Found in the text, which only DocWiki holds; and what it sends back is escaped again here.
+    # Found in the text, which only DMS holds; and what it sends back is escaped again here.
     docs = client.get("/search?q=reference").text.split('id="g-docs"')[1]
     assert "4[?]71" in docs and "&lt;b&gt;bold&lt;/b&gt;" in docs and "<b>" not in docs
     assert "No document matches" in client.get("/search?q=zebra").text

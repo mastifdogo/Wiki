@@ -2,8 +2,8 @@
 
 A personal wiki with recipes, for one person, in its own Proxmox container.
 Pages are Markdown with `[[links]]`, history and search. Recipes scale with a
-slider and can be read from photos. It reaches the DocWiki document archive
-only through DocWiki's API.
+slider and can be read from photos. It reaches the DMS document archive
+only through DMS's API.
 
 ## Install on Proxmox
 
@@ -50,7 +50,7 @@ of it into the container. Do this before the first start.
 
 Without this the wiki still works; its Settings page and `wiki doctor` say
 that no backups are being made. A backup holds the pages, recipes, photos
-and attachments. It never holds the DocWiki token, the API key or the
+and attachments. It never holds the DMS token, the API key or the
 certificate key.
 
 ### First start
@@ -71,10 +71,14 @@ A container made from the template installs the newest release by itself on
 its first start (it needs to reach github.com). Later updates: the **Updates**
 page.
 
-### Connecting DocWiki
+### Connecting DMS
 
-The wiki works without DocWiki. To link the document archive, open
-**Settings → DocWiki** in the browser, or run this in the container:
+DMS is the document archive. Its API and some file and setting names here
+still use its older name, DocWiki (`DOCWIKI_CA`, `/etc/wiki/docwiki/`); they
+mean the same thing.
+
+The wiki works without DMS. To link the document archive, open
+**Settings → DMS** in the browser, or run this in the container:
 
 ```bash
 wiki connect
@@ -82,23 +86,23 @@ wiki connect
 
 Either way the steps are the same:
 
-1. DocWiki's address, always `https://` and a name its certificate covers
+1. DMS's address, always `https://` and a name its certificate covers
    (for example `https://dms.lan`).
-2. The wiki fetches DocWiki's root certificate from `http://<name>/ca.crt`
-   and shows its SHA-256 fingerprint. Compare it with what `docwiki doctor`
-   prints on the DocWiki machine's console. Nothing is trusted until you
+2. The wiki fetches DMS's root certificate from `http://<name>/ca.crt`
+   and shows its SHA-256 fingerprint. Compare it with what `dms doctor`
+   prints on the DMS machine's console. Nothing is trusted until you
    confirm they are the same.
-3. A token. Create it on the DocWiki machine, where it is shown once:
+3. A token. Create it on the DMS machine, where it is shown once:
 
    ```bash
-   docwiki api-token create wiki
+   dms api-token create wiki
    ```
 
-4. The wiki asks DocWiki for its status and shows it. Only if that works is
+4. The wiki asks DMS for its status and shows it. Only if that works is
    anything saved: the address and token in `/etc/wiki/docwiki/connect.env`
    (readable by the wiki's user only), the root certificate beside it.
 
-Two things use Claude *inside DocWiki*, on DocWiki's own budget, and only
+Two things use Claude *inside DMS*, on DMS's own budget, and only
 when you press the button: **Ask** sends a question and keeps the answer (the
 same question is not paid for twice), and **Documents → Draft a page** has a
 summary written for one tag or correspondent, which stays a draft marked
@@ -108,7 +112,7 @@ anywhere.
 
 After that `[[doc:12]]` in a page shows the document's title and date, each
 document has a page here with its text and scans, and the search box also
-searches the documents. The wiki only reads from DocWiki. If DocWiki is
+searches the documents. The wiki only reads from DMS. If DMS is
 rebuilt it has a new root certificate: connect again and confirm the new
 fingerprint.
 
@@ -123,11 +127,11 @@ and Android, and reaching the wiki through Tailscale: [docs/phone.md](docs/phone
 
 | Command | What it does |
 |---|---|
-| `wiki doctor` | checks the installation: data, backups, free space, certificate (fingerprint, names, expiry), DocWiki, recipe reading and this month's spend |
+| `wiki doctor` | checks the installation: data, backups, free space, certificate (fingerprint, names, expiry), DMS, recipe reading and this month's spend |
 | `wiki-tls add-name NAME` | adds a name or address the certificate covers (a Tailscale name, for example) |
 | `wiki reset-admin-password` | forgets the password; the web page then asks for a new one |
-| `wiki connect` | links DocWiki: address, certificate fingerprint, token |
-| `wiki sync` | brings the list of DocWiki documents up to date now (a timer does this every five minutes) |
+| `wiki connect` | links DMS: address, certificate fingerprint, token |
+| `wiki sync` | brings the list of DMS documents up to date now (a timer does this every five minutes) |
 | `wiki backup` | makes a backup to `/backup` now |
 | `wiki export FILE` / `wiki import FILE` | everything in one file, and back (stop the wiki before importing) |
 
@@ -136,30 +140,21 @@ Settings are in `/etc/wiki/wiki.env`; after a change, `systemctl restart wiki wi
 ### The API key for reading recipe photos
 
 Recipes typed in by hand need nothing. To have photos, pasted text and recipe
-web pages read by Claude, add an Anthropic API key. On the Proxmox host:
+web pages read by Claude, open **Settings** in the wiki and paste an Anthropic
+API key under "Reading recipes with Claude". The wiki asks the Claude API once
+whether it accepts the key, saves it, and reads any imports that were waiting.
+The most the wiki spends in a calendar month (10 dollars unless changed) is
+set in the same place.
 
-```bash
-pct enter <ctid>
-```
-
-```bash
-nano /etc/wiki/wiki.env
-```
-
-Put the key after `ANTHROPIC_API_KEY=`, save, then:
-
-```bash
-systemctl restart wiki wiki-worker
-```
-
-`wiki doctor` then says the key is set and shows what was spent this month.
-Imports that were waiting for a key are read within a few minutes. The key is
-never shown in the browser, logged or put in a backup; keep a copy of it
-somewhere else. `RECIPE_SPEND_CAP_USD` in the same file is the most the wiki
-spends in a calendar month (10 dollars unless changed).
+The key is kept in `/etc/wiki/keys/` inside the container, which only the wiki
+can read. It is never shown again in the browser, never logged and never in a
+backup, so keep your own copy. `wiki doctor` says whether a key is set and
+what was spent this month. A key or cap in `/etc/wiki/wiki.env`
+(`ANTHROPIC_API_KEY`, `RECIPE_SPEND_CAP_USD`) still works; what is saved on
+the Settings page is used instead of it.
 
 Recipe photos, pasted recipe text and the text of a recipe web page are the
-only things this wiki sends to an outside service. Document text from DocWiki
+only things this wiki sends to an outside service. Document text from DMS
 is never sent anywhere by the wiki.
 
 ## Development
@@ -187,7 +182,7 @@ WIKI_LIVE_DOCWIKI=1 DOCWIKI_URL=https://dms.lan DOCWIKI_TOKEN=... DOCWIKI_CA=./d
 WIKI_LIVE_CLAUDE=1 ANTHROPIC_API_KEY=... pytest tests/test_live.py
 ```
 
-Asking DocWiki a question and having a summary written cost its owner money,
+Asking DMS a question and having a summary written cost its owner money,
 so those two run only with `WIKI_LIVE_DOCWIKI_PAID=1` as well.
 
 `make template VERSION=v0.0.0-dev` (as root, with `mmdebstrap` and `zstd`)
@@ -200,5 +195,5 @@ A release is made by the Release workflow (run it by hand with a tag such as
 `v1.2.3`, or push a branch named `release/v1.2.3` that points at a commit on
 `main`). It runs the tests, builds the release file, and rebuilds
 the container template when the middle number goes up or when asked
-(`release-template/v1.2.3`). This wiki is built for DocWiki API version 1.1.
+(`release-template/v1.2.3`). This wiki is built for DMS API version 1.1.
 

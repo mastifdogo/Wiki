@@ -1,6 +1,6 @@
-{# One DocWiki problem, as it is: certificate, token and unreachable are never merged. #}
+{# One DMS problem, as it is: certificate, token and unreachable are never merged. #}
 <div class="notice {{ 'warn' if p.retry or p.kind == 'not_connected' else 'error' }} dwproblem" data-kind="{{ p.kind }}" role="alert">
   <p><strong>{{ p.title }}.</strong> {{ p.message|ticks }}</p>
   {% if p.causes %}<ol>{% for c in p.causes %}<li>{{ c|ticks }}</li>{% endfor %}</ol>{% endif %}
-  {% if p.kind in ("not_connected", "token", "certificate") %}<p><a href="/settings/docwiki">DocWiki settings</a></p>{% endif %}
+  {% if p.kind in ("not_connected", "token", "certificate") %}<p><a href="/settings/docwiki">DMS settings</a></p>{% endif %}
 </div>

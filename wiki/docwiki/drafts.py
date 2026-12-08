@@ -1,4 +1,4 @@
-"""Draft pages: a summary DocWiki's Claude writes about the documents with
+"""Draft pages: a summary DMS's Claude writes about the documents with
 one tag or from one correspondent. What comes back is a draft, marked
 "written by Claude, unchecked", and is not a wiki page until a person
 accepts it. The note, model and prompt stay with the page afterwards.
@@ -44,7 +44,7 @@ def for_page(con: sqlite3.Connection, page_id: int) -> dict | None:
 
 
 def request(con: sqlite3.Connection, kind: str, value: str) -> dict:
-    """One call to DocWiki's summaries. Raises Unavailable with words to show."""
+    """One call to DMS's summaries. Raises Unavailable with words to show."""
     value = value.strip()
     if kind not in KINDS or not value:
         raise Unavailable(Problem("other", "Choose a tag or a correspondent",
@@ -56,17 +56,17 @@ def request(con: sqlite3.Connection, kind: str, value: str) -> dict:
         p = exc.problem
         if p.http == 503:
             raise Unavailable(Problem(
-                "later", "DocWiki cannot write a summary right now",
-                "DocWiki answered 503: its monthly spending limit for Claude is reached, it has no API key,"
+                "later", "DMS cannot write a summary right now",
+                "DMS answered 503: its monthly spending limit for Claude is reached, it has no API key,"
                 " or Claude could not be reached. Nothing was written. Try again later, or raise the limit"
-                " in DocWiki.", retry=True, http=503)) from None
+                " in DMS.", retry=True, http=503)) from None
         if p.http == 404:
             raise Unavailable(Problem("other", f"No documents to summarise for that {kind}",
-                                      f"DocWiki has no usable documents with the {kind} “{value}”. Documents"
+                                      f"DMS has no usable documents with the {kind} “{value}”. Documents"
                                       " marked local only are never given to Claude.", http=404)) from None
         if p.http == 422:
             raise Unavailable(Problem("other", "Claude declined to write this summary",
-                                      "DocWiki's Claude declined. Nothing was written.", http=422)) from None
+                                      "DMS's Claude declined. Nothing was written.", http=422)) from None
         raise
     docs = [d for d in result.get("documents") or [] if isinstance(d, dict) and "id" in d]
     for doc in docs:
@@ -94,7 +94,7 @@ def accept(con: sqlite3.Connection, draft: dict, tags: list[str]) -> sqlite3.Row
     """A person has checked it: it becomes a wiki page. Raises pages.PageError."""
     from .. import pages
     page = pages.save(con, page_id=None, title=draft["title"], body=draft["markdown"], tags=tags,
-                      comment=f"Accepted from a draft written by Claude in DocWiki ({draft['model']})")
+                      comment=f"Accepted from a draft written by Claude in DMS ({draft['model']})")
     con.execute("UPDATE drafts SET status = 'accepted', page_id = ?, accepted_at = ? WHERE id = ?",
                 (page["id"], now(), draft["id"]))
     con.commit()

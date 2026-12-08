@@ -10,7 +10,7 @@ from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTe
                                RedirectResponse)
 from fastapi.staticfiles import StaticFiles
 
-from . import attachments, auth, fetch, links, pages, updates, webimport
+from . import attachments, auth, fetch, jobs, links, pages, updates, webimport
 from .config import get_settings
 from .db import connect, get_db
 from .markdown import slugify
@@ -236,7 +236,61 @@ def settings_page(request: Request, con: sqlite3.Connection = Depends(get_db)):
     from . import status
     from .docwiki.routes import view as docwiki_view
     return page_html(request, "settings.html", budget=budget(con), st=status.report(con),
-                     dw=docwiki_view(con))
+                     dw=docwiki_view(con), said=_CLAUDE_SAID.get(request.query_params.get("claude", ""), ""),
+                     claude_error="")
+
+
+_CLAUDE_SAID = {
+    "ok": "The API key is saved, and the Claude API accepts it. Imports that were waiting are being read.",
+    "unknown": "The API key is saved. The Claude API could not be reached to check it just now.",
+    "removed": "The saved API key is forgotten.",
+    "cap": "The monthly cap is saved.",
+}
+
+
+@router.post("/settings/claude")
+def settings_claude(request: Request, action: str = Form(""), api_key: str = Form(""),
+                    cap: str = Form(""), con: sqlite3.Connection = Depends(get_db)):
+    """The API key and the monthly cap. The key is written to the wiki's own
+    folder and is never sent back to a browser, logged or put in a backup."""
+    from . import config, status
+    from .docwiki.routes import view as docwiki_view
+    from .extract import claude, imports
+    from .extract.routes import budget
+
+    def again(message: str):
+        return page_html(request, "settings.html", status=422, budget=budget(con),
+                         st=status.report(con), dw=docwiki_view(con), said="", claude_error=message)
+
+    def wake_waiting() -> None:
+        for row in con.execute("SELECT id FROM recipe_imports WHERE status = 'waiting'").fetchall():
+            jobs.wake(con, imports.JOB, row["id"])
+
+    try:
+        if action == "key":
+            key = config.check_api_key(api_key)
+            state = claude.key_state(key)
+            if state == "rejected":
+                return again("The Claude API does not accept that key, so it was not saved. Copy it"
+                             " again from the Anthropic console; it is shown there only once.")
+            config.save_claude(api_key=key)
+            wake_waiting()
+            said = state
+        elif action == "remove":
+            config.save_claude(api_key="")
+            said = "removed"
+        elif action == "cap":
+            config.save_claude(cap=config.check_cap(cap))
+            wake_waiting()
+            said = "cap"
+        else:
+            return again("Nothing was changed.")
+    except ValueError as e:
+        return again(str(e))
+    except OSError:
+        return again(f"The wiki cannot write to {config.keys_dir()}. Inside the container, as root:"
+                     f" install -d -m 0700 -o wiki -g wiki {config.keys_dir()}")
+    return RedirectResponse(f"/settings?claude={said}#claude", 303)
 
 
 @router.get("/updates")

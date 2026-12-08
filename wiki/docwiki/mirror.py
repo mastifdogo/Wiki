@@ -1,9 +1,9 @@
 """A small local copy of which documents exist: id, title, date, tags, the
 local_only mark and when each last changed. Never their text or files.
 
-It lets [[doc:12]] show a title without asking DocWiki on every page view.
+It lets [[doc:12]] show a title without asking DMS on every page view.
 Filled by paging through the whole list once, then kept in step by asking
-for what changed since the last poll. Nothing is ever deleted: DocWiki's API
+for what changed since the last poll. Nothing is ever deleted: DMS's API
 deletes nothing either."""
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def count(con: sqlite3.Connection) -> int:
 
 
 def listing(con: sqlite3.Connection, tag: str = "", words: str = "", limit: int = 500) -> list[dict]:
-    """Newest first. `words` filters on titles only: the text is in DocWiki."""
+    """Newest first. `words` filters on titles only: the text is in DMS."""
     rows = [row_dict(r) for r in con.execute(
         "SELECT * FROM documents ORDER BY COALESCE(document_date, substr(updated_at, 1, 10)) DESC, id DESC")]
     terms = words.casefold().split()

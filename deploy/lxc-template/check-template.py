@@ -120,15 +120,16 @@ def main():
 
     # The wiki's own rules: Caddy's certificate authority is created in each
     # container at first boot, so none may be in the image; nor may the
-    # settings file, a DocWiki connection, a database or the provisioned mark.
+    # settings file, a DMS connection, a database or the provisioned mark.
     pki = any_match(r"(^|/)pki/authorities(/|$)") + any_match(r"^(var/lib/caddy|root)/\.local/share/caddy(/|$)")
     if pki:
         problems.append(f"a Caddy certificate authority or Caddy data is in the image ({pki[0]}): every container would share its key. It must be created at first boot.")
     for n, why in (("etc/wiki/wiki.env", "the settings file is written at first boot"),
-                   ("etc/wiki/docwiki/connect.env", "the DocWiki address and token must never be in the image"),
-                   ("etc/wiki/connect.env", "the DocWiki address and token must never be in the image"),
-                   ("etc/wiki/docwiki/docwiki-ca.crt", "DocWiki's root certificate is saved by `wiki connect`"),
-                   ("etc/wiki/docwiki-ca.crt", "DocWiki's root certificate is saved by `wiki connect`"),
+                   ("etc/wiki/docwiki/connect.env", "the DMS address and token must never be in the image"),
+                   ("etc/wiki/connect.env", "the DMS address and token must never be in the image"),
+                   ("etc/wiki/keys/claude.env", "the API key must never be in the image"),
+                   ("etc/wiki/docwiki/docwiki-ca.crt", "DMS's root certificate is saved by `wiki connect`"),
+                   ("etc/wiki/docwiki-ca.crt", "DMS's root certificate is saved by `wiki connect`"),
                    ("etc/wiki/wiki-ca.crt", "this is a copy of a certificate authority's root"),
                    ("etc/wiki/provisioned", "first boot would be skipped"),
                    ("var/lib/wiki/wiki.db", "every container would start with the same data and sessions")):

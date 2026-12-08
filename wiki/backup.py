@@ -1,7 +1,7 @@
 """Backups, export and import: the database and the media, never secrets.
 
 An archive holds a consistent copy of the database, the media directory and
-a manifest. The environment file, the DocWiki token, the API key and the
+a manifest. The environment file, the DMS token, the API key and the
 certificate authority's key are outside the data directory and are never
 read here."""
 from __future__ import annotations

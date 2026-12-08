@@ -37,8 +37,8 @@ cat >/etc/motd <<MOTD
                 $fp
   Names:        wiki-tls names          add one: wiki-tls add-name NAME
   Check:        wiki doctor
-  DocWiki:      wiki connect            (or Settings in the browser) links the document archive
-  Recipe photos: put ANTHROPIC_API_KEY in the settings file below
+  DMS:      wiki connect            (or Settings in the browser) links the document archive
+  Recipe photos: add the Claude API key on the Settings page in the browser
   Settings:     /etc/wiki/wiki.env      then: systemctl restart wiki wiki-worker
   Logs:         journalctl -u wiki -u wiki-worker -u caddy -f
   Forgot the password:  wiki reset-admin-password

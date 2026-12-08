@@ -225,10 +225,10 @@ jobs:
           release (or whatever is newest) on its first boot. Existing containers update
           from the **Updates** page.
 
-          ## DocWiki
+          ## DMS
 
-          Built for DocWiki API version 1.1 (addresses are \`https://\`, with DocWiki's own
-          root certificate). DocWiki is optional: pages and recipes work without it.
+          Built for DMS API version 1.1 (addresses are \`https://\`, with DMS's own
+          root certificate). DMS is optional: pages and recipes work without it.
           NOTES
           cat notes.md
 

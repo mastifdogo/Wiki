@@ -1,4 +1,4 @@
-"""Ask and draft pages, against the fake DocWiki. The fake counts every call
+"""Ask and draft pages, against the fake DMS. The fake counts every call
 to ask and summaries: they must happen only when the button is pressed."""
 import re
 
@@ -41,7 +41,7 @@ def test_answered_with_citations_note_and_no_html(client, linked):
     assert '<a class="wikilink doclink" href="/doc/1">the March bill</a>' in r.text
     assert "<script>alert" not in r.text and "&lt;script&gt;" in r.text         # raw HTML is text
     assert "4[?]71" in r.text                                                   # [?] left as it is
-    assert "Note from DocWiki:</strong> This answer names only one source." in r.text
+    assert "Note from DMS:</strong> This answer names only one source." in r.text
     assert "1 matching document was not given to Claude because it is marked local only" in r.text
     assert "Sources cited" in r.text and "not checked by a person" in r.text
     assert 'name="q" value=""' in r.text                                        # the search box is left alone
@@ -114,7 +114,7 @@ def test_save_as_page_opens_the_editor(client, linked):
     r = client.post(f"/ask/{qid}/page")
     assert r.status_code == 200 and 'name="title" value="How much was the water invoice"' in r.text
     assert "**Question:** How much was the water invoice?" in r.text and "[[doc:1]]" in r.text
-    assert "Note from DocWiki: One source." in r.text and "Not checked by a person" in r.text
+    assert "Note from DMS: One source." in r.text and "Not checked by a person" in r.text
     assert client.get("/p/how-much-was-the-water-invoice").status_code == 404   # not a page until saved
 
 
@@ -128,7 +128,7 @@ def test_ask_failures_keep_their_kind(client, linked):
 
 
 def test_ask_needs_docwiki(client):
-    assert "Connect DocWiki" in client.get("/ask").text
+    assert "Connect DMS" in client.get("/ask").text
     r = ask(client, "How much was the water invoice?")
     assert 'data-kind="not_connected"' in r.text
 
@@ -139,7 +139,7 @@ def test_summary_is_an_unchecked_draft_until_accepted(client, linked, con):
     r = client.post("/drafts", data={"kind": "tag", "value": "housing"}, follow_redirects=True)
     assert linked.summary_calls == [{"kind": "tag", "value": "housing"}]
     assert "Written by Claude, unchecked" in r.text and "Papers about housing" in r.text
-    assert "Note from DocWiki:</strong> Written from 1 documents." in r.text
+    assert "Note from DMS:</strong> Written from 1 documents." in r.text
     assert "claude-sonnet-5-5" in r.text and "summary.v1" in r.text
     assert '<a class="wikilink doclink" href="/doc/1">Water invoice, March 2024 (2024-03-14)</a>' in r.text
     # Not a page: no address, not in search, no backlink from it.

@@ -1,8 +1,8 @@
-# /etc/systemd/system/wiki-sync.service: one poll of DocWiki for documents
+# /etc/systemd/system/wiki-sync.service: one poll of DMS for documents
 # that changed, to keep the wiki's list of titles in step. Does nothing while
-# DocWiki is not connected, and stops asking after a rejected token.
+# DMS is not connected, and stops asking after a rejected token.
 [Unit]
-Description=Wiki: bring the list of DocWiki documents up to date
+Description=Wiki: bring the list of DMS documents up to date
 Wants=network-online.target
 After=network-online.target
 

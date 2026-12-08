@@ -5,14 +5,14 @@
 {% block main %}
 <div class="titlebar"><h1>Ask about the documents</h1></div>
 {% if not connected %}
-<div class="notice">Questions are answered by DocWiki, from the documents it keeps. <a href="/settings/docwiki">Connect DocWiki</a> first.</div>
+<div class="notice">Questions are answered by DMS, from the documents it keeps. <a href="/settings/docwiki">Connect DMS</a> first.</div>
 {% else %}
-<p class="muted">Your question goes to DocWiki, which has Claude answer it from your documents only, with the sources cited. Each question costs a little of DocWiki's monthly Claude budget and can take a minute or two. Answers are kept here so the same question is not paid for twice. Nothing is asked until you press the button.</p>
-{% if claude == "cap" %}<div class="notice warn">DocWiki's spending limit for Claude is reached this month. A question will only list the documents that match.</div>
-{% elif claude == "no_key" %}<div class="notice warn">DocWiki has no API key for Claude. A question will only list the documents that match.</div>{% endif %}
-<form method="post" action="/ask" class="bigsearch askform" data-waiting="Asking DocWiki. Claude is reading the documents; this can take a minute or two">
+<p class="muted">Your question goes to DMS, which has Claude answer it from your documents only, with the sources cited. Each question costs a little of DMS's monthly Claude budget and can take a minute or two. Answers are kept here so the same question is not paid for twice. Nothing is asked until you press the button.</p>
+{% if claude == "cap" %}<div class="notice warn">DMS's spending limit for Claude is reached this month. A question will only list the documents that match.</div>
+{% elif claude == "no_key" %}<div class="notice warn">DMS has no API key for Claude. A question will only list the documents that match.</div>{% endif %}
+<form method="post" action="/ask" class="bigsearch askform" data-waiting="Asking DMS. Claude is reading the documents; this can take a minute or two">
   <input type="text" name="question" value="{{ question }}" aria-label="Your question" placeholder="How much was the water invoice in March?" maxlength="500" required>
-  <button class="primary">Ask DocWiki</button>
+  <button class="primary">Ask DMS</button>
 </form>
 <p class="notice" data-waiting-note hidden role="status"></p>
 {% endif %}
@@ -26,27 +26,27 @@
   {% if q.status == "answered" %}
     <div class="prose">{{ answer_html|safe }}</div>
   {% elif q.status == "not_found" %}
-    <p><span class="badge">Not in your documents</span> The documents DocWiki read do not hold the answer.</p>
+    <p><span class="badge">Not in your documents</span> The documents DMS read do not hold the answer.</p>
     {% if answer_html %}<div class="prose">{{ answer_html|safe }}</div>{% endif %}
   {% elif q.status == "no_match" %}
-    <p><span class="badge">No matching document</span> No document matched this question, so nothing was sent to Claude and nothing was charged. The answer is not in your documents as DocWiki has them.</p>
+    <p><span class="badge">No matching document</span> No document matched this question, so nothing was sent to Claude and nothing was charged. The answer is not in your documents as DMS has them.</p>
   {% elif q.status == "documents_only" %}
-    <p><span class="badge warn">Documents only</span> Claude is not available in DocWiki right now (its spending limit is reached, or it has no API key), so there is no written answer. These documents match the question:</p>
+    <p><span class="badge warn">Documents only</span> Claude is not available in DMS right now (its spending limit is reached, or it has no API key), so there is no written answer. These documents match the question:</p>
   {% elif q.status == "refused" %}
     <p><span class="badge warn">Declined</span> Claude declined to answer this question.</p>
   {% else %}
-    <p><span class="badge danger">Failed</span> DocWiki could not answer: the call to Claude failed. You can ask again.</p>
+    <p><span class="badge danger">Failed</span> DMS could not answer: the call to Claude failed. You can ask again.</p>
   {% endif %}
-  {% if q.note %}<div class="notice warn asknote"><strong>Note from DocWiki:</strong> {{ q.note }}</div>{% endif %}
+  {% if q.note %}<div class="notice warn asknote"><strong>Note from DMS:</strong> {{ q.note }}</div>{% endif %}
   {% if q.withheld_local_only %}<p class="muted small">{{ q.withheld_local_only }} matching document{{ "s were" if q.withheld_local_only != 1 else " was" }} not given to Claude because {{ "they are" if q.withheld_local_only != 1 else "it is" }} marked local only.</p>{% endif %}
   {% if q.cited %}<h3>Sources cited</h3>{% set docs = q.cited %}{% include "_doc_brief_list.html" %}{% endif %}
   {% if q.status in ("documents_only", "not_found") and q.retrieved %}<h3>Documents that matched</h3>{% set docs = q.retrieved %}{% include "_doc_brief_list.html" %}{% endif %}
-  <p class="muted small">{% if q.status in ("answered", "not_found", "refused") %}Written by Claude inside DocWiki{% else %}From DocWiki{% endif %}, {{ q.asked_at[:16]|replace("T", " ") }} UTC. It covers the documents only, and is not checked by a person.</p>
+  <p class="muted small">{% if q.status in ("answered", "not_found", "refused") %}Written by Claude inside DMS{% else %}From DMS{% endif %}, {{ q.asked_at[:16]|replace("T", " ") }} UTC. It covers the documents only, and is not checked by a person.</p>
   <div class="toolbar">
     {% if q.status in ("answered", "not_found") %}<form method="post" action="/ask/{{ q.id }}/page"><button title="Open the page editor filled in with this question and answer">Save as page</button></form>{% endif %}
-    {% if connected %}<form method="post" action="/ask" data-waiting="Asking DocWiki again; this can take a minute or two">
+    {% if connected %}<form method="post" action="/ask" data-waiting="Asking DMS again; this can take a minute or two">
       <input type="hidden" name="question" value="{{ q.question }}"><input type="hidden" name="again" value="yes">
-      <button title="Send the question to DocWiki again. This costs API money again.">Ask again{% if q.status in ("answered", "not_found", "refused") %} (costs again){% endif %}</button></form>{% endif %}
+      <button title="Send the question to DMS again. This costs API money again.">Ask again{% if q.status in ("answered", "not_found", "refused") %} (costs again){% endif %}</button></form>{% endif %}
   </div>
 </section>
 {% endif %}
@@ -54,7 +54,7 @@
 {% if matches and (matches.pages or matches.recipes) %}
 <section class="card beside" aria-labelledby="own">
   <h2 id="own">Also in your wiki</h2>
-  <p class="muted small">Keyword matches in your own pages and recipes. They are <strong>not part of the answer</strong>: DocWiki's answers come from the documents only.</p>
+  <p class="muted small">Keyword matches in your own pages and recipes. They are <strong>not part of the answer</strong>: DMS's answers come from the documents only.</p>
   {% if matches.pages %}<h3>Wiki pages</h3><ul class="results">{% for r in matches.pages %}<li><a href="/p/{{ r.slug }}">{{ r.title }}</a><p>{{ r.snippet_html|safe }}</p></li>{% endfor %}</ul>{% endif %}
   {% if matches.recipes %}<h3>Recipes</h3><ul class="results">{% for r in matches.recipes %}<li><a href="/r/{{ r.slug }}">{{ r.title }}</a><p>{{ r.snippet_html|safe }}</p></li>{% endfor %}</ul>{% endif %}
 </section>

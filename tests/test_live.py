@@ -1,17 +1,17 @@
 """Tests against the real services. None of them runs unless asked for.
 
     WIKI_LIVE_DOCWIKI=1       the checks from the docwiki-api skill, against the
-                              DocWiki named by DOCWIKI_URL, DOCWIKI_TOKEN and
+                              DMS named by DOCWIKI_URL, DOCWIKI_TOKEN and
                               DOCWIKI_CA. Free: status, search, one document.
                               One request is sent with a wrong token.
     WIKI_LIVE_DOCWIKI_PAID=1  in addition (both flags): one question and one
-                              summary. Each costs the DocWiki owner money.
+                              summary. Each costs the DMS owner money.
                               WIKI_LIVE_SUMMARY_TAG names the tag to summarise.
     WIKI_LIVE_CLAUDE=1        reads tests/fixtures/recipe-card.jpg (a made-up
                               recipe) with the Claude API, using
                               ANTHROPIC_API_KEY. Costs a cent or so.
 
-The wiki only reads from DocWiki, so nothing is uploaded or changed there.
+The wiki only reads from DMS, so nothing is uploaded or changed there.
 """
 import os
 
@@ -20,11 +20,11 @@ import pytest
 FLAG = os.environ.get("WIKI_LIVE_DOCWIKI") == "1"
 PAID = FLAG and os.environ.get("WIKI_LIVE_DOCWIKI_PAID") == "1"
 CLAUDE = os.environ.get("WIKI_LIVE_CLAUDE") == "1"
-# Read now: the ordinary fixtures clear these so that no other test can reach a real DocWiki.
+# Read now: the ordinary fixtures clear these so that no other test can reach a real DMS.
 REAL = {name: os.environ.get(name, "") for name in ("DOCWIKI_URL", "DOCWIKI_TOKEN", "DOCWIKI_CA")}
 API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 
-docwiki_live = pytest.mark.skipif(not FLAG, reason="set WIKI_LIVE_DOCWIKI=1 to test against a real DocWiki")
+docwiki_live = pytest.mark.skipif(not FLAG, reason="set WIKI_LIVE_DOCWIKI=1 to test against a real DMS")
 docwiki_paid = pytest.mark.skipif(
     not PAID, reason="set WIKI_LIVE_DOCWIKI=1 and WIKI_LIVE_DOCWIKI_PAID=1: ask and summaries cost money")
 claude_live = pytest.mark.skipif(not CLAUDE, reason="set WIKI_LIVE_CLAUDE=1 to read the fixture photo with Claude")
@@ -33,7 +33,7 @@ claude_live = pytest.mark.skipif(not CLAUDE, reason="set WIKI_LIVE_CLAUDE=1 to r
 @pytest.fixture()
 def live(con, monkeypatch):
     missing = [name for name, value in REAL.items() if not value]
-    assert not missing, f"set {', '.join(missing)} for the live DocWiki test"
+    assert not missing, f"set {', '.join(missing)} for the live DMS test"
     for name, value in REAL.items():
         monkeypatch.setenv(name, value)
     return con
@@ -45,9 +45,9 @@ def test_status_with_the_root_and_the_certificate_error_without(live, monkeypatc
     st = connection.status(live, max_age=0, deep=True)
     assert st.get("api_version"), st
     assert REAL["DOCWIKI_URL"].startswith("https://")
-    assert not connection.root_changed(st), "the saved root is not the one DocWiki reports"
+    assert not connection.root_changed(st), "the saved root is not the one DMS reports"
     # Without the root: the certificate error, not "unreachable" and not a token error.
-    # (Holds unless DocWiki's certificate is from an authority the system already trusts.)
+    # (Holds unless DMS's certificate is from an authority the system already trusts.)
     monkeypatch.setenv("DOCWIKI_CA", str(tmp_path / "no-such-file.crt"))
     with pytest.raises(connection.Unavailable) as e:
         connection.status(live, max_age=0)
@@ -65,7 +65,7 @@ def test_a_wrong_token_is_one_clear_error_and_no_retry(live, monkeypatch):
         sent.append(args)
         return real(self, *args, **kwargs)
 
-    monkeypatch.setattr(DocWiki, "_request", counting)
+    monkeypatch.setattr(DMS, "_request", counting)
     monkeypatch.setenv("DOCWIKI_TOKEN", "dwk_this-token-is-wrong-on-purpose")
     with pytest.raises(connection.Unavailable) as e:
         connection.status(live, max_age=0)
@@ -82,7 +82,7 @@ def test_search_returns_documents_and_a_document_has_text(live):
     from wiki.docwiki import connection, mirror
     result = mirror.sync(live)
     assert result.get("ok"), result
-    assert mirror.count(live) > 0, "this DocWiki has no documents to test with"
+    assert mirror.count(live) > 0, "this DMS has no documents to test with"
     doc_id = live.execute("SELECT id FROM documents ORDER BY id DESC LIMIT 1").fetchone()[0]
     doc = connection.call(live, lambda dw: dw.document(doc_id))
     assert doc["id"] == doc_id and isinstance(doc.get("pages"), list)

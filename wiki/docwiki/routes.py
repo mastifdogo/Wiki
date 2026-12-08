@@ -1,6 +1,6 @@
-"""Pages about DocWiki's documents, and the Settings steps that connect it.
+"""Pages about DMS's documents, and the Settings steps that connect it.
 
-The browser never gets the token or a DocWiki address that needs it: scans
+The browser never gets the token or a DMS address that needs it: scans
 and files are fetched here and passed on, and never kept."""
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ def doc_view(request: Request, doc_id: int, con: sqlite3.Connection = Depends(ge
     web = ""
     link = ((doc or {}).get("links") or {}).get("web") or (known or {}).get("web") or ""
     if cfg and link.startswith("/") and not link.startswith("//"):
-        web = cfg.url + link            # DocWiki's own page: its login, not the token
+        web = cfg.url + link            # DMS's own page: its login, not the token
     return page_html(
         request, "doc_view.html", 404 if missing and not known else 200,
         doc_id=doc_id, doc=doc, known=known, problem=None if missing else problem, missing=missing,
@@ -68,14 +68,14 @@ def _pass_on(con: sqlite3.Connection, path: str, name: str, images_only: bool = 
     except Unavailable as exc:
         p = exc.problem
         if p.http == 503:
-            return PlainTextResponse("File temporarily unavailable: DocWiki's storage is away."
+            return PlainTextResponse("File temporarily unavailable: DMS's storage is away."
                                      " The document's text is still there. Nothing is kept in its place.", 503)
         if p.http == 404:
-            return PlainTextResponse("DocWiki has no such file (yet).", 404)
+            return PlainTextResponse("DMS has no such file (yet).", 404)
         return PlainTextResponse(f"{p.title}. {p.message}", 502)
     kind = kind.split(";")[0].strip().lower()
     if images_only and kind != "image/jpeg":
-        return PlainTextResponse("DocWiki did not answer with a picture.", 502)
+        return PlainTextResponse("DMS did not answer with a picture.", 502)
     if kind in INLINE:
         headers = {"Content-Disposition": f'inline; filename="{name}{INLINE[kind]}"'}
     else:                               # anything else is only ever downloaded, never shown as a page
@@ -101,7 +101,7 @@ def doc_archive(doc_id: int, con: sqlite3.Connection = Depends(get_db)):
 # ---------------------------------------------------------------- settings: connecting
 
 def view(con: sqlite3.Connection, fresh: bool = True) -> dict:
-    """What the DocWiki part of Settings shows, asked of DocWiki now. Never holds the token."""
+    """What the DMS part of Settings shows, asked of DMS now. Never holds the token."""
     cfg = connection.config()
     out = {"connected": cfg is not None, "url": cfg.url if cfg else "", "status": None, "problem": None,
            "sync": mirror.last_sync(con), "count": mirror.count(con), "trusted": "", "root_warning": "",
@@ -133,7 +133,7 @@ def settings_docwiki(request: Request, con: sqlite3.Connection = Depends(get_db)
 
 @router.post("/settings/docwiki/root")
 def settings_root(request: Request, address: str = Form(""), con: sqlite3.Connection = Depends(get_db)):
-    """Steps 1 and 2: the address, then DocWiki's root certificate, fetched and
+    """Steps 1 and 2: the address, then DMS's root certificate, fetched and
     shown with its fingerprint. Nothing is trusted yet."""
     try:
         url = connection.normalise_address(address)
@@ -152,13 +152,13 @@ def settings_root(request: Request, address: str = Form(""), con: sqlite3.Connec
 def settings_connect(request: Request, token: str = Form(""), confirmed: str = Form(""),
                      shown: str = Form(""), con: sqlite3.Connection = Depends(get_db)):
     """Steps 3 and 4: the owner has compared the fingerprint, gives the token,
-    and DocWiki is asked for its status. Saved only if that works."""
+    and DMS is asked for its status. Saved only if that works."""
     pending = connection.get_state(con, "docwiki.pending")
     if not pending:
         return RedirectResponse("/settings/docwiki", 303)
     if confirmed != "yes" or shown != pending["fingerprint"]:
         return _page(request, con, 400, error="Tick the box once you have compared the fingerprint with"
-                     " DocWiki's console. The certificate is not trusted until you do.")
+                     " DMS's console. The certificate is not trusted until you do.")
     try:
         connection.connect(con, pending["url"], pending["pem"], token)
     except Unavailable as exc:
@@ -175,7 +175,7 @@ def settings_cancel(con: sqlite3.Connection = Depends(get_db)):
 
 @router.post("/settings/docwiki/check")
 def settings_check(request: Request, con: sqlite3.Connection = Depends(get_db)):
-    """Asks DocWiki again now. Also lifts the stop put on after a rejected token."""
+    """Asks DMS again now. Also lifts the stop put on after a rejected token."""
     connection._clear(con, "docwiki.blocked", "docwiki.status")
     dw = view(con, fresh=True)
     if dw["status"]:
@@ -192,7 +192,7 @@ def settings_disconnect(con: sqlite3.Connection = Depends(get_db)):
 # ---------------------------------------------------------------- ask
 
 def _claude_state(con: sqlite3.Connection) -> str:
-    """DocWiki's own word on whether its Claude is available (a free status call)."""
+    """DMS's own word on whether its Claude is available (a free status call)."""
     try:
         return str((connection.status(con).get("claude") or {}).get("state") or "")
     except Unavailable:

@@ -1,6 +1,6 @@
 # /etc/systemd/system/wiki-sync.timer: every five minutes.
 [Unit]
-Description=Poll DocWiki for changed documents
+Description=Poll DMS for changed documents
 
 [Timer]
 OnBootSec=2min

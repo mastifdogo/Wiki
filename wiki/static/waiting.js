@@ -1,4 +1,4 @@
-// A form that takes a minute or two (asking DocWiki, writing a summary):
+// A form that takes a minute or two (asking DMS, writing a summary):
 // after it is sent, say so and count the seconds, and stop a second press.
 (function () {
   "use strict";

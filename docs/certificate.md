@@ -98,18 +98,18 @@ their own lists:
 - Firefox: Settings → Privacy & Security → Certificates → View Certificates →
   Authorities → Import.
 
-## DocWiki's pages need DocWiki's root too
+## DMS's pages need DMS's root too
 
-The wiki and DocWiki each have their own certificate authority. Trusting the
+The wiki and DMS each have their own certificate authority. Trusting the
 wiki's root makes the wiki open without a warning, and everything the wiki
-shows from DocWiki (text, scans, page images) comes through the wiki, so it
+shows from DMS (text, scans, page images) comes through the wiki, so it
 needs nothing more.
 
-A link that opens **DocWiki's own page** for a document ("Open in DocWiki")
-goes to DocWiki directly. For that, the device also needs DocWiki's root
+A link that opens **DMS's own page** for a document ("Open in DMS")
+goes to DMS directly. For that, the device also needs DMS's root
 certificate, from `http://<docwiki address>/ca.crt`, installed in the same
-way. Check that one against the fingerprint on DocWiki's console
-(`docwiki doctor`).
+way. Check that one against the fingerprint on DMS's console
+(`dms doctor`).
 
 ## When the certificate changes
 

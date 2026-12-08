@@ -9,11 +9,12 @@ ORIGIN = {"origin": "https://testserver"}
 def con(tmp_path, monkeypatch):
     monkeypatch.setenv("WIKI_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("WIKI_DEV", raising=False)
-    # DocWiki: nothing connected, and its folder inside the test's own.
+    # DMS: nothing connected, and its folder inside the test's own.
     monkeypatch.setenv("WIKI_DOCWIKI_DIR", str(tmp_path / "docwiki-connection"))
+    monkeypatch.setenv("WIKI_KEYS_DIR", str(tmp_path / "keys"))
     for name in ("DOCWIKI_URL", "DOCWIKI_TOKEN", "DOCWIKI_CA"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1,127.0.0.2")   # the fake DocWiki is on this machine
+    monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1,127.0.0.2")   # the fake DMS is on this machine
     monkeypatch.setenv("no_proxy", "localhost,127.0.0.1,127.0.0.2")
     from wiki import auth, db
     c = db.connect()
@@ -47,7 +48,7 @@ def save(client, title, body="", tags="", page_id="", base_rev=0, comment=""):
 
 @pytest.fixture()
 def docwiki(tmp_path, monkeypatch):
-    """A fake DocWiki over HTTPS with its own test root. Not connected yet."""
+    """A fake DMS over HTTPS with its own test root. Not connected yet."""
     from fake_docwiki import FakeDocWiki
     from wiki.docwiki import connection
     fake = FakeDocWiki(tmp_path / "fake-docwiki")
@@ -62,7 +63,7 @@ def docwiki(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def linked(con, docwiki):
-    """The wiki connected to the fake DocWiki, as `wiki connect` leaves it."""
+    """The wiki connected to the fake DMS, as `wiki connect` leaves it."""
     from wiki.docwiki import connection
     from wiki.docwiki import mirror
     connection.connect(con, docwiki.url, docwiki.ca_pem, docwiki.token)

@@ -1,9 +1,9 @@
-"""A stand-in for DocWiki, written from the docwiki-api skill's references/api.md.
+"""A stand-in for DMS, written from the docwiki-api skill's references/api.md.
 
 It serves the API over HTTPS with a certificate from its own test
 certificate authority (made with openssl for each test), and /ca.crt over
-plain HTTP on a second port, as DocWiki does on port 80. Tests trust the
-test root the way the wiki trusts DocWiki's: nothing switches checking off."""
+plain HTTP on a second port, as DMS does on port 80. Tests trust the
+test root the way the wiki trusts DMS's: nothing switches checking off."""
 from __future__ import annotations
 
 import io
@@ -24,7 +24,7 @@ def make_ca(folder: Path) -> None:
     run = lambda *a: subprocess.run(["openssl", *a], cwd=folder, check=True, capture_output=True)
     ec = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes"]
     run("req", "-x509", *ec, "-keyout", "ca.key", "-out", "ca.crt", "-days", "2",
-        "-subj", f"/CN=Fake DocWiki Root {folder.name}",
+        "-subj", f"/CN=Fake DMS Root {folder.name}",
         "-addext", "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign")
     run("req", *ec, "-keyout", "leaf.key", "-out", "leaf.csr", "-subj", "/CN=localhost")
     (folder / "ext.cnf").write_text(
@@ -125,7 +125,7 @@ class FakeDocWiki:
         return f"https://localhost:{self.port}"
 
     def rebuild(self) -> None:
-        """DocWiki's container was rebuilt: same address, a new root."""
+        """DMS's container was rebuilt: same address, a new root."""
         self._https.shutdown(); self._https.server_close()
         self._new_ca()
         self._start_https()

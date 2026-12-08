@@ -8,7 +8,7 @@
 </div>
 {% if errors %}<div class="notice error" role="alert">{% for e in errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
 <div class="notice">
-  <p><strong>What leaves this wiki:</strong> the recipe photos, PDF pages or recipe text you give it on this screen are sent to Anthropic's Claude API to be read. If you import from a web address and the page has no recipe data the wiki can read by itself, that page's text is sent the same way. Nothing else is ever sent: no wiki pages, no saved recipes, and nothing from DocWiki.</p>
+  <p><strong>What leaves this wiki:</strong> the recipe photos, PDF pages or recipe text you give it on this screen are sent to Anthropic's Claude API to be read. If you import from a web address and the page has no recipe data the wiki can read by itself, that page's text is sent the same way. Nothing else is ever sent: no wiki pages, no saved recipes, and nothing from DMS.</p>
   <p>What comes back is a draft. It is not a recipe until you have checked it against the original and accepted it.</p>
 </div>
 {% if budget.blocked %}<p class="notice error">{{ budget.blocked|replace("so this import is waiting", "so imports wait") }}</p>{% endif %}

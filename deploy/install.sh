@@ -28,7 +28,8 @@ getent passwd "$APP" >/dev/null || useradd --system --uid "$APP_UID" --gid "$APP
 # --- Directories: who may write what ---------------------------------------------
 install -d -m 0755 "$ETC"                                    # holds a 0640 env file; the root certificate is public
 install -d -m 0750 -o "$APP" -g "$APP" "$DATA" "$DATA/media"
-install -d -m 0700 -o "$APP" -g "$APP" "$ETC/docwiki"         # the DocWiki address, token and root: the wiki's alone
+install -d -m 0700 -o "$APP" -g "$APP" "$ETC/docwiki"         # the DMS address, token and root: the wiki's alone
+install -d -m 0700 -o "$APP" -g "$APP" "$ETC/keys"            # the API key and cap saved on the Settings page
 install -d -m 0750 -o "$APP" -g "$APP" "$DATA/update-config"  # the wiki asks here: run-now, auto
 install -d -m 0750 -o root -g "$APP" "$DATA/update-status"    # the updater answers here
 install -d -m 0700 -o root -g root "/var/cache/$APP-update"   # downloads, the previous version
@@ -75,13 +76,15 @@ cat >"/usr/local/share/$APP/wiki.env.example" <<'ENV'
 TLS_NAMES=
 
 # Reading recipe photos with Claude. Empty: photos wait, typing recipes in works.
+# The key and the cap are easier set on the Settings page in the browser; what is
+# saved there is used instead of these two lines.
 ANTHROPIC_API_KEY=
 RECIPE_MODEL=claude-sonnet-5-5
 RECIPE_SPEND_CAP_USD=10
 RECIPE_PRICE_INPUT_PER_MTOK=2
 RECIPE_PRICE_OUTPUT_PER_MTOK=10
 
-# DocWiki: connect on the Settings page or with `wiki connect`. The address
+# DMS: connect on the Settings page or with `wiki connect`. The address
 # and token are saved in /etc/wiki/docwiki/connect.env (the wiki's user only),
 # its root certificate here:
 DOCWIKI_CA=/etc/wiki/docwiki/docwiki-ca.crt

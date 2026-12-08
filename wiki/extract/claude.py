@@ -66,3 +66,16 @@ def read_recipe(client: anthropic.Anthropic, model: str, photos: list[bytes],
     return Reply(text=body, model=response.model, input_tokens=tokens_in,
                  output_tokens=usage.output_tokens, stop_reason=response.stop_reason or "",
                  refusal=refusal)
+
+
+def key_state(api_key: str) -> str:
+    """Asks the API whether it accepts this key: 'ok', 'rejected' or 'unknown'
+    (the API could not be reached). Lists one model: free, and sends nothing
+    of the owner's."""
+    try:
+        make_client(api_key).with_options(timeout=10.0, max_retries=0).models.list(limit=1)
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        return "rejected"
+    except Exception:
+        return "unknown"
+    return "ok"

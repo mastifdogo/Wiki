@@ -16,7 +16,7 @@ from .db import now
 COOKIE = "wiki_session"
 SESSION_HOURS = 12
 TRUSTED_DAYS = 180
-MIN_PASSWORD = 10
+MIN_PASSWORD = 4       # a four-digit code is allowed; wrong tries are limited (LoginThrottle)
 
 _N, _R, _P = 2**14, 8, 1
 

@@ -27,8 +27,8 @@ def test_first_visit_asks_for_a_password_then_never_again(fresh):
         assert client.get(path).headers["location"] == "/setup"
     assert client.post("/save", data={"title": "x"}).status_code == 303   # nothing works yet
     assert "Welcome to your wiki" in client.get("/setup").text
-    r = client.post("/setup", data={"password": "short", "confirm": "short"})
-    assert r.status_code == 400 and "at least 10" in r.text
+    r = client.post("/setup", data={"password": "abc", "confirm": "abc"})
+    assert r.status_code == 400 and "at least 4" in r.text
     r = client.post("/setup", data={"password": PASSWORD, "confirm": PASSWORD + "x"})
     assert r.status_code == 400 and "not the same" in r.text
     r = client.post("/setup", data={"password": PASSWORD, "confirm": PASSWORD})

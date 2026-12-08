@@ -8,11 +8,11 @@
 {% set d = doc or known %}
 <div class="titlebar">
   <h1>{{ title }}</h1>
-  <div class="actions">{% if web %}<a class="button" href="{{ web }}" rel="noopener" title="DocWiki's own page for this document. It has its own login, and this device must trust DocWiki's certificate too.">Open in DocWiki</a>{% endif %}</div>
+  <div class="actions">{% if web %}<a class="button" href="{{ web }}" rel="noopener" title="DMS's own page for this document. It has its own login, and this device must trust DMS's certificate too.">Open in DMS</a>{% endif %}</div>
 </div>
-{% if missing %}<div class="notice error">DocWiki has no document {{ doc_id }}.{% if known %} It was known here before; what follows is what this wiki remembers.{% endif %}</div>{% endif %}
+{% if missing %}<div class="notice error">DMS has no document {{ doc_id }}.{% if known %} It was known here before; what follows is what this wiki remembers.{% endif %}</div>{% endif %}
 {% if problem %}{% set p = problem %}{% include "_docwiki_problem.html" %}
-  {% if known %}<p class="muted">What this wiki remembers of the document is shown below. Its text is in DocWiki.</p>{% endif %}{% endif %}
+  {% if known %}<p class="muted">What this wiki remembers of the document is shown below. Its text is in DMS.</p>{% endif %}{% endif %}
 {% if d %}
 <dl class="facts">
   <div><dt>Document</dt><dd>{{ doc_id }}</dd></div>
@@ -26,21 +26,21 @@
 {% endif %}
 {% if doc %}
 {% if doc.summary %}<p class="lead">{{ mark(doc.summary) }}</p>{% endif %}
-{% if doc.status != "done" %}<div class="notice">DocWiki is still working on this document ({{ doc.status }}){% if doc.error %}: {{ doc.error }}{% endif %}. Its text may be missing or incomplete.</div>{% endif %}
-{% if nas_away %}<div class="notice warn" id="nas-away">File temporarily unavailable: DocWiki's storage is away{% if nas_reason %} ({{ nas_reason }}){% endif %}. The text below is complete and search still works; the scans and files come back when the storage does. Nothing is kept in their place.</div>
+{% if doc.status != "done" %}<div class="notice">DMS is still working on this document ({{ doc.status }}){% if doc.error %}: {{ doc.error }}{% endif %}. Its text may be missing or incomplete.</div>{% endif %}
+{% if nas_away %}<div class="notice warn" id="nas-away">File temporarily unavailable: DMS's storage is away{% if nas_reason %} ({{ nas_reason }}){% endif %}. The text below is complete and search still works; the scans and files come back when the storage does. Nothing is kept in their place.</div>
 {% else %}<p class="actions wrap"><a href="/doc/{{ doc_id }}/original">The file as it arrived</a> <a href="/doc/{{ doc_id }}/archive">Searchable PDF</a></p>{% endif %}
 {% for pg in doc.pages %}
 <section class="docpage" aria-labelledby="pg-{{ pg.page_no }}">
-  <h2 id="pg-{{ pg.page_no }}">Page {{ pg.page_no }}{% if pg.handwritten %} <span class="badge">handwritten</span>{% endif %}{% if pg.corrected %} <span class="badge" title="Claude read this page from the scan, inside DocWiki. Otherwise the text is the OCR's.">read by Claude in DocWiki</span>{% endif %}</h2>
+  <h2 id="pg-{{ pg.page_no }}">Page {{ pg.page_no }}{% if pg.handwritten %} <span class="badge">handwritten</span>{% endif %}{% if pg.corrected %} <span class="badge" title="Claude read this page from the scan, inside DMS. Otherwise the text is the OCR's.">read by Claude in DMS</span>{% endif %}</h2>
   <div class="docpage-cols">
     <div class="doctext">{% if pg.text %}{{ mark(pg.text) }}{% else %}<span class="muted">No text on this page.</span>{% endif %}</div>
     <div class="docscan">{% if nas_away %}<p class="muted">Scan: file temporarily unavailable.</p>
       {% else %}<a href="/doc/{{ doc_id }}/page/{{ pg.page_no }}/image"><img src="/doc/{{ doc_id }}/page/{{ pg.page_no }}/image" alt="Scan of page {{ pg.page_no }}" loading="lazy" data-scan></a>{% endif %}</div>
   </div>
 </section>
-{% else %}<p class="muted">DocWiki has no pages for this document yet.</p>
+{% else %}<p class="muted">DMS has no pages for this document yet.</p>
 {% endfor %}
-<p class="muted small"><mark class="unread">[?]</mark> marks a character that could not be read. It is shown as DocWiki has it and never filled in.</p>
+<p class="muted small"><mark class="unread">[?]</mark> marks a character that could not be read. It is shown as DMS has it and never filled in.</p>
 {% endif %}
 <section aria-labelledby="cited">
   <h2 id="cited">Wiki pages that cite this document</h2>

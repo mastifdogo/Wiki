@@ -84,7 +84,7 @@ def cmd_export(args) -> int:
     try:
         print(f"Wrote {backup.write_archive(Path(args.file).resolve())}")
         print("It holds the pages, recipes and media. It holds no password for outside"
-              " services: no DocWiki token, no API key.")
+              " services: no DMS token, no API key.")
     except (backup.BackupError, OSError) as e:
         print(str(e), file=sys.stderr)
         return 1
@@ -137,8 +137,8 @@ def cmd_doctor(args) -> int:
         line(False if free < 200e6 else None if free < 1e9 else True,
              f"free space for data: {free / 1e9:.1f} GB" + (" (running low)" if free < 1e9 else ""))
     line(None if not r["api_key_set"] else True,
-         "ANTHROPIC_API_KEY is set" if r["api_key_set"] else
-         "ANTHROPIC_API_KEY is not set: recipe photos cannot be read (typing them in works)")
+         "the Claude API key is set" if r["api_key_set"] else
+         "no Claude API key: recipe photos cannot be read (typing them in works). Add one on the Settings page")
     over = r["spent"] >= r["cap"]
     line(None if over else True,
          f"recipe reading: {r['queue']} waiting to be read; spent ${r['spent']:.2f} of"
@@ -171,28 +171,28 @@ def cmd_doctor(args) -> int:
     from .docwiki import connection, mirror
     cfg = connection.config()
     if cfg is None:
-        line(None, "DocWiki is not connected (wiki connect, or Settings in the browser)")
+        line(None, "DMS is not connected (wiki connect, or Settings in the browser)")
     else:
         try:
             st = connection.status(con, max_age=0, deep=True)
         except connection.Unavailable as e:
             p = e.problem
-            line(None if p.kind == "unreachable" else True, f"DocWiki at {cfg.url}: " +
+            line(None if p.kind == "unreachable" else True, f"DMS at {cfg.url}: " +
                  ("could not be reached" if p.kind == "unreachable" else "reachable"))
             if p.kind == "certificate":
-                line(False, "DocWiki's certificate is NOT trusted. Check in order:")
+                line(False, "DMS's certificate is NOT trusted. Check in order:")
                 for n, cause in enumerate(p.causes, 1):
                     print(f"        {n}. " + cause.replace("`", ""))
             elif p.kind == "token":
-                line(True, "DocWiki's certificate is trusted")
-                line(False, "DocWiki rejected the token: create a new one there and connect again")
+                line(True, "DMS's certificate is trusted")
+                line(False, "DMS rejected the token: create a new one there and connect again")
             elif p.kind != "unreachable":
                 line(False, f"{p.title}: {p.message}".replace("`", ""))
         else:
-            line(True, f"DocWiki at {cfg.url}: reachable, certificate trusted, token accepted"
-                       f" (DocWiki {st.get('version')}, API {st.get('api_version')})")
+            line(True, f"DMS at {cfg.url}: reachable, certificate trusted, token accepted"
+                       f" (DMS {st.get('version')}, API {st.get('api_version')})")
             nas = st.get("nas") or {}
-            line(True if nas.get("ok") else None, "DocWiki's storage (NAS): " +
+            line(True if nas.get("ok") else None, "DMS's storage (NAS): " +
                  ("available" if nas.get("ok") else f"away ({nas.get('reason', '')}): scans wait, text and search work"))
             changed = connection.root_changed(st)
             if changed:
@@ -215,7 +215,7 @@ def _print_problem(problem) -> None:
 
 
 def cmd_connect(args) -> int:
-    """Address, DocWiki's root certificate confirmed by its fingerprint, token,
+    """Address, DMS's root certificate confirmed by its fingerprint, token,
     then its status. Nothing is saved unless every step worked."""
     import getpass
     from .docwiki import connection, mirror
@@ -224,24 +224,24 @@ def cmd_connect(args) -> int:
     con = connect()
     migrate(con)
     try:
-        url = connection.normalise_address(args.address or input("DocWiki's address (https://...): "))
+        url = connection.normalise_address(args.address or input("DMS's address (https://...): "))
     except ValueError as e:
         print(str(e), file=sys.stderr)
         return 2
-    print(f"Fetching DocWiki's root certificate from {connection.root_url(url)} ...")
+    print(f"Fetching DMS's root certificate from {connection.root_url(url)} ...")
     try:
         pem = connection.fetch_root(url)
     except connection.Unavailable as e:
         _print_problem(e.problem)
         return 1
     print("\nIts SHA-256 fingerprint is:\n\n    " + fingerprint(pem) + "\n")
-    print("Fetched this way it proves nothing yet. On the DocWiki machine's console run")
-    print("    docwiki doctor")
+    print("Fetched this way it proves nothing yet. On the DMS machine's console run")
+    print("    dms doctor")
     print("and compare the fingerprint it shows with the one above, character by character.")
     if input('Type "yes" if they are the same: ').strip().lower() != "yes":
         print("Not confirmed. Nothing was trusted or saved.", file=sys.stderr)
         return 1
-    print(f"\nNow the token. Create it on the DocWiki machine with:\n    {connection.TOKEN_COMMAND}")
+    print(f"\nNow the token. Create it on the DMS machine with:\n    {connection.TOKEN_COMMAND}")
     token = getpass.getpass("Token (not shown as you type or paste): ")
     try:
         st = connection.connect(con, url, pem, token)
@@ -250,7 +250,7 @@ def cmd_connect(args) -> int:
         print("Nothing was saved.", file=sys.stderr)
         return 1
     nas = st.get("nas") or {}
-    print(f"\nConnected to {url}: DocWiki {st.get('version')}, API {st.get('api_version')}.")
+    print(f"\nConnected to {url}: DMS {st.get('version')}, API {st.get('api_version')}.")
     print("Storage (NAS): " + ("available" if nas.get("ok") else f"away ({nas.get('reason', '')})"))
     print(f"Documents: {(st.get('documents') or {}).get('done', 0)} done.")
     r = mirror.sync(con)
@@ -264,7 +264,7 @@ def cmd_sync(args) -> int:
     con = connect()
     migrate(con)
     if connection.config() is None:
-        print("DocWiki is not connected: nothing to do.")
+        print("DMS is not connected: nothing to do.")
         return 0
     r = mirror.sync(con)
     print(("ok: " if r["ok"] else "not done: ") + r["message"])
@@ -318,10 +318,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.set_defaults(fn=cmd_snapshot)
     sub.add_parser("doctor", help="check this installation").set_defaults(fn=cmd_doctor)
-    p = sub.add_parser("connect", help="link DocWiki: address, certificate fingerprint, token")
-    p.add_argument("address", nargs="?", default="", help="https://<DocWiki's name>")
+    p = sub.add_parser("connect", help="link DMS: address, certificate fingerprint, token")
+    p.add_argument("address", nargs="?", default="", help="https://<DMS's name>")
     p.set_defaults(fn=cmd_connect)
-    sub.add_parser("sync", help="bring the list of DocWiki documents up to date now"
+    sub.add_parser("sync", help="bring the list of DMS documents up to date now"
                    ).set_defaults(fn=cmd_sync)
 
     p = sub.add_parser("serve", help="run the web server")

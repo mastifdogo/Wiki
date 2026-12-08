@@ -171,10 +171,11 @@ rm -rf "\$root/var/lib/caddy/.local" "\$root/var/lib/caddy/.config" "\$root/root
 if find "\$root" -xdev \\( -path "\$root/proc" -o -path "\$root/sys" \\) -prune -o \\( -path '*/pki/authorities/*' -o -name 'root.key' -o -name 'intermediate.key' \\) -print | grep -q .; then
 	echo "the image contains a Caddy certificate authority" >&2; exit 1
 fi
-# No settings file, DocWiki connection, database or provisioned mark in the image.
+# No settings file, DMS connection, database or provisioned mark in the image.
 [ ! -e "\$root/etc/$APP/$APP.env" ] || { echo "the image has a settings file" >&2; exit 1; }
 if grep -Eq '^(ANTHROPIC_API_KEY|DOCWIKI_TOKEN|DOCWIKI_URL)=.+' "\$root/usr/local/share/$APP/wiki.env.example"; then echo "the settings template holds a key" >&2; exit 1; fi
-[ -z "\$(ls -A "\$root/etc/$APP/docwiki" 2>/dev/null)" ] || { echo "the image has a DocWiki connection" >&2; exit 1; }
+[ -z "\$(ls -A "\$root/etc/$APP/docwiki" 2>/dev/null)" ] || { echo "the image has a DMS connection" >&2; exit 1; }
+[ -z "\$(ls -A "\$root/etc/$APP/keys" 2>/dev/null)" ] || { echo "the image has a saved API key" >&2; exit 1; }
 [ ! -e "\$root/etc/$APP/provisioned" ] || { echo "the image is marked as provisioned" >&2; exit 1; }
 [ ! -e "\$root/var/lib/$APP/wiki.db" ] || { echo "the image has a database" >&2; exit 1; }
 [ "\$(in_root id -u $APP)" = "$APP_USER_UID" ] || { echo "the $APP user does not have UID $APP_USER_UID" >&2; exit 1; }

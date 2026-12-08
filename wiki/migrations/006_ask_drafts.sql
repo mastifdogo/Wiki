@@ -1,5 +1,5 @@
--- Questions put to DocWiki and what came back, kept so that the same
--- question is not paid for twice; and summaries DocWiki's Claude wrote,
+-- Questions put to DMS and what came back, kept so that the same
+-- question is not paid for twice; and summaries DMS's Claude wrote,
 -- which are drafts until a person accepts them.
 
 CREATE TABLE questions (
@@ -12,7 +12,7 @@ CREATE TABLE questions (
     cited       TEXT NOT NULL DEFAULT '[]',     -- JSON: id, title, date, local_only of each
     retrieved   TEXT NOT NULL DEFAULT '[]',
     withheld_local_only INTEGER NOT NULL DEFAULT 0,
-    docwiki_id  INTEGER,                    -- its number in DocWiki's own Ask history
+    docwiki_id  INTEGER,                    -- its number in DMS's own Ask history
     asked_at    TEXT NOT NULL
 );
 CREATE INDEX questions_key ON questions(key, id);

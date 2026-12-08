@@ -1,4 +1,4 @@
-{% if not connected %}<p class="muted">DocWiki is not connected. <a href="/settings/docwiki">Connect it</a> to insert documents.</p>
+{% if not connected %}<p class="muted">DMS is not connected. <a href="/settings/docwiki">Connect it</a> to insert documents.</p>
 {% elif q.strip() %}
   {% if problem %}{% set p = problem %}{% include "_docwiki_problem.html" %}{% endif %}
   {% if titles_only and results %}<p class="muted hint">Matches in titles this wiki remembers:</p>{% endif %}

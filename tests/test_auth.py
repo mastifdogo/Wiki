@@ -39,7 +39,7 @@ def test_forced_password_change(anon, con):
     assert anon.get("/pages").headers["location"] == "/account/password"
     assert anon.post("/save", data={"title": "x"}).headers["location"] == "/account/password"
     r = anon.post("/account/password", data={"current": "first-boot-password",
-                                             "new": "short", "again": "short"})
+                                             "new": "abc", "again": "abc"})
     assert r.status_code == 400
     r = anon.post("/account/password", data={"current": "first-boot-password",
                                              "new": "a much longer one", "again": "a much longer one"})
@@ -62,3 +62,10 @@ def test_security_headers(client):
     r = client.get("/pages")
     assert "default-src 'self'" in r.headers["content-security-policy"]
     assert r.headers["cache-control"] == "no-store"
+
+
+def test_a_four_digit_password_is_enough(client, anon):
+    r = client.post("/account/password", data={"current": PASSWORD, "new": "4821", "again": "4821"})
+    assert r.status_code == 303
+    client.post("/logout")
+    assert anon.post("/login", data={"password": "4821"}).status_code == 303

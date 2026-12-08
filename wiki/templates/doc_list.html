@@ -3,12 +3,12 @@
 {% block title %}Documents · Wiki{% endblock %}
 {% block main %}
 <div class="titlebar"><h1>Documents{% if tag %} tagged “{{ tag }}”{% endif %}</h1>
-  <div class="actions">{% if connected %}<a class="button" href="/drafts{% if tag %}?kind=tag&amp;value={{ tag|urlencode }}{% endif %}" title="Have DocWiki's Claude write a summary of the documents with one tag, as a draft for you to check">Draft a page{% if tag %} about “{{ tag }}”{% endif %}</a>{% endif %}</div></div>
+  <div class="actions">{% if connected %}<a class="button" href="/drafts{% if tag %}?kind=tag&amp;value={{ tag|urlencode }}{% endif %}" title="Have DMS's Claude write a summary of the documents with one tag, as a draft for you to check">Draft a page{% if tag %} about “{{ tag }}”{% endif %}</a>{% endif %}</div></div>
 {% if not connected and not total %}
-<div class="notice">The documents live in DocWiki, a separate archive. <a href="/settings/docwiki">Connect it</a> to link to them, read them here and search them.</div>
+<div class="notice">The documents live in DMS, a separate archive. <a href="/settings/docwiki">Connect it</a> to link to them, read them here and search them.</div>
 {% else %}
-{% if not connected %}<div class="notice warn">DocWiki is not connected. This is the list from when it last was. <a href="/settings/docwiki">DocWiki settings</a></div>
-{% elif sync and sync.ok == false %}<div class="notice warn">The list could not be brought up to date: {{ sync.message }}. <a href="/settings/docwiki">DocWiki settings</a></div>{% endif %}
+{% if not connected %}<div class="notice warn">DMS is not connected. This is the list from when it last was. <a href="/settings/docwiki">DMS settings</a></div>
+{% elif sync and sync.ok == false %}<div class="notice warn">The list could not be brought up to date: {{ sync.message }}. <a href="/settings/docwiki">DMS settings</a></div>{% endif %}
 <form action="/docs" class="bigsearch">
   {% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
   <input type="search" name="q" value="{{ q }}" aria-label="Filter by title" placeholder="Filter by title">

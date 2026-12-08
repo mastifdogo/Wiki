@@ -19,8 +19,8 @@
   </section>
   {% if origin %}<section aria-labelledby="orig" class="provenance">
     <h2 id="orig">Where this page came from</h2>
-    <p class="muted">First written by Claude inside DocWiki from the documents with the {{ origin.kind }} “{{ origin.value }}” (model <span class="mono">{{ origin.model or "not given" }}</span>, prompt <span class="mono">{{ origin.prompt or "not given" }}</span>, {{ origin.created_at[:10] }}), then checked and accepted here on {{ (origin.accepted_at or "")[:10] }}. Later changes are in the history.</p>
-    {% if origin.note %}<p class="muted">Note from DocWiki at the time: {{ origin.note }}</p>{% endif %}
+    <p class="muted">First written by Claude inside DMS from the documents with the {{ origin.kind }} “{{ origin.value }}” (model <span class="mono">{{ origin.model or "not given" }}</span>, prompt <span class="mono">{{ origin.prompt or "not given" }}</span>, {{ origin.created_at[:10] }}), then checked and accepted here on {{ (origin.accepted_at or "")[:10] }}. Later changes are in the history.</p>
+    {% if origin.note %}<p class="muted">Note from DMS at the time: {{ origin.note }}</p>{% endif %}
   </section>{% endif %}
   <p class="muted">Revision {{ page.rev_no }}, saved {{ page.updated_at[:16]|replace('T', ' ') }} UTC</p>
 </footer>

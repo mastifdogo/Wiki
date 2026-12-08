@@ -1,4 +1,4 @@
-"""Questions about the documents. DocWiki answers them (it calls Claude, on
+"""Questions about the documents. DMS answers them (it calls Claude, on
 its own budget, from its own documents); this wiki only passes the question
 on, when a person presses the button, and keeps what came back.
 
@@ -13,7 +13,7 @@ from ..db import now
 from . import connection, mirror
 from .documents import brief
 
-ASK_TIMEOUT = 300           # seconds; DocWiki says up to a minute or two
+ASK_TIMEOUT = 300           # seconds; DMS says up to a minute or two
 # What counts as an answer worth keeping instead of asking again. Not kept as
 # final: documents_only (Claude was unavailable) and error.
 FINAL = ("answered", "not_found", "no_match", "refused")
@@ -61,7 +61,7 @@ def history(con: sqlite3.Connection, limit: int = 50) -> list[dict]:
 
 
 def ask(con: sqlite3.Connection, question: str) -> dict:
-    """One call to DocWiki's ask. Raises connection.Unavailable when DocWiki
+    """One call to DMS's ask. Raises connection.Unavailable when DMS
     could not be asked at all (nothing is saved then)."""
     question = re.sub(r"\s+", " ", question).strip()
     result = connection.call(con, lambda dw: dw.ask(question), timeout=ASK_TIMEOUT)
@@ -88,7 +88,7 @@ STOP = set("a an and are as at be by did do does for from has have how i in is i
 
 def local_matches(con: sqlite3.Connection, question: str, limit: int = 6) -> dict:
     """Keyword matches in wiki pages and recipes, to show beside an answer.
-    They are not part of it: DocWiki's answers cover documents only."""
+    They are not part of it: DMS's answers cover documents only."""
     from .. import pages
     from ..recipes import store as recipes
     words = [w for w in re.findall(r"\w+", question.casefold()) if len(w) > 2 and w not in STOP][:8]
@@ -106,7 +106,7 @@ def page_text(q: dict) -> tuple[str, str]:
     its citations, and where it came from."""
     lines = [f"**Question:** {q['question']}", "", q["answer"].strip() or "_No answer was given._", ""]
     if q["note"]:
-        lines += [f"> Note from DocWiki: {q['note']}", ""]
-    lines += [f"_Answered by Claude inside DocWiki on {q['asked_at'][:10]}, from the documents cited."
+        lines += [f"> Note from DMS: {q['note']}", ""]
+    lines += [f"_Answered by Claude inside DMS on {q['asked_at'][:10]}, from the documents cited."
               " Not checked by a person._"]
     return q["question"].rstrip("?").strip()[:150] or "Answer", "\n".join(lines) + "\n"

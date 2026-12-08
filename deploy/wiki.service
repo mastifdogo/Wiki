@@ -8,7 +8,7 @@ After=network-online.target
 Type=simple
 User=wiki
 Group=wiki
-# 0640 root:wiki. The API key lives here. The DocWiki address and token are in
+# 0640 root:wiki. The API key lives here. The DMS address and token are in
 # /etc/wiki/docwiki (the wiki's own, 0700), written by the Settings page or `wiki connect`.
 EnvironmentFile=/etc/wiki/wiki.env
 ExecStart=/usr/local/bin/wiki serve --host 127.0.0.1 --port 8080
@@ -22,7 +22,7 @@ TasksMax=64
 # without it the service fails with status 226/NAMESPACE.
 NoNewPrivileges=yes
 ProtectSystem=strict
-ReadWritePaths=/var/lib/wiki /etc/wiki/docwiki
+ReadWritePaths=/var/lib/wiki /etc/wiki/docwiki /etc/wiki/keys
 ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes

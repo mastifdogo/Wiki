@@ -1,8 +1,8 @@
-# What the wiki could not do through DocWiki's API
+# What the wiki could not do through DMS's API
 
-Written for whoever works on DocWiki. The wiki talks to DocWiki only through
+Written for whoever works on DMS. The wiki talks to DMS only through
 its JSON API (version 1.1) and was built to the `docwiki-api` skill; nothing
-in DocWiki was read or changed. These are the places where the wiki's spec
+in DMS was read or changed. These are the places where the wiki's spec
 asked for something the API does not offer, and what the wiki does instead.
 None of them stops the wiki from working.
 
@@ -26,7 +26,7 @@ wide), fetched with the same token.
 one value.
 
 **The wiki does:** "Draft a page" offers exactly those two choices. The
-correspondent's name has to be typed as DocWiki spells it; a name that
+correspondent's name has to be typed as DMS spells it; a name that
 matches nothing gives 404, which the wiki shows as "no documents to summarise".
 
 **Would help:** summaries for a list of document ids, or for a search. A
@@ -39,8 +39,8 @@ less strict match on the correspondent's name would also help.
 **The API has:** `ask` and `summaries` refused for a `--read-only` token.
 
 **The wiki does:** it works with either kind of token. With a read-only one,
-documents, search and scans work, and Ask and Draft a page show DocWiki's
-refusal. The wiki itself never uploads to DocWiki or edits a document,
+documents, search and scans work, and Ask and Draft a page show DMS's
+refusal. The wiki itself never uploads to DMS or edits a document,
 whichever token it holds.
 
 **Would help:** a token that may read, ask and summarise, but not upload or
@@ -49,7 +49,7 @@ edit.
 ## Not gaps, but worth knowing
 
 - The wiki's copy of the document list holds titles, dates and tags, not
-  text, so every document search is a live request to DocWiki.
+  text, so every document search is a live request to DMS.
 - The wiki asks for `/status` at most once a minute and for changed
   documents every five minutes (`updated_since`).
 - After a 401 the wiki stops asking until its owner reconnects; after a 429

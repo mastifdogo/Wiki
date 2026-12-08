@@ -210,7 +210,7 @@ input.check, textarea.check { outline: 2px solid var(--warn); outline-offset: 1p
 button.link.danger { color: var(--danger); }
 .fingerprint { overflow-wrap: anywhere; }
 
-/* Documents from DocWiki. */
+/* Documents from DMS. */
 mark.unread { background: var(--warn-bg); color: var(--warn); font-weight: 700; padding: 0 .15em; border-radius: 3px; }
 .doctext { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: .9rem; line-height: 1.5; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .9rem 1rem; }
@@ -235,3 +235,6 @@ a.doclink.unknown { color: var(--muted); text-decoration-style: dotted; }
 .answer h3, .beside h3 { font-size: 1rem; margin: 1rem 0 .3rem; }
 .beside { border-style: dashed; }
 .asknote { margin: .8rem 0; }
+.keyrow { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .3rem; }
+.keyrow input { flex: 1 1 14rem; min-width: 0; max-width: 28rem; }
+.keyrow input[type=number] { flex: 0 1 8rem; }

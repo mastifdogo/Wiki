@@ -32,10 +32,10 @@ MAX_TEXT = 60_000
 WAIT_MINUTES = 5
 MAX_LATER = 6           # tries when the API says "try again later"
 
-NO_KEY = ("No API key is set, so this import is waiting. Add ANTHROPIC_API_KEY to"
-          " /etc/wiki/wiki.env and restart wiki-worker, or type the recipe in by hand.")
-BAD_KEY = ("The Claude API rejected the API key. Check ANTHROPIC_API_KEY in"
-           " /etc/wiki/wiki.env and restart wiki-worker. This import is waiting.")
+NO_KEY = ("No API key is set, so this import is waiting. Add one on the Settings page,"
+          " or type the recipe in by hand.")
+BAD_KEY = ("The Claude API rejected the API key. Put in a working one on the Settings"
+           " page. This import is waiting.")
 
 
 class ImportError_(Exception):
@@ -67,7 +67,7 @@ def blocked_reason(con: sqlite3.Connection, settings: Settings) -> str:
     if spent >= settings.spend_cap_usd:
         return (f"This month's spend cap is reached (${spent:.2f} of"
                 f" ${settings.spend_cap_usd:.2f}), so this import is waiting. It will be read"
-                " next month, or when RECIPE_SPEND_CAP_USD is raised. You can still type"
+                " next month, or when the cap is raised on the Settings page. You can still type"
                 " recipes in by hand.")
     return ""
 

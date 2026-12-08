@@ -391,5 +391,5 @@ def test_web_page_fallback_without_key_sends_nothing(client, con, fake, monkeypa
 def test_import_screen_says_what_is_sent(client, fake):
     fake(GOOD)
     page = client.get("/recipes/import").text
-    assert "sent to Anthropic's Claude API" in page and "nothing from DocWiki" in page
+    assert "sent to Anthropic's Claude API" in page and "nothing from DMS" in page
     assert "$0.00 of the $10.00 cap" in page
