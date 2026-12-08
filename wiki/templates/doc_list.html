@@ -2,7 +2,8 @@
 {% extends "base.html" %}
 {% block title %}Documents · Wiki{% endblock %}
 {% block main %}
-<div class="titlebar"><h1>Documents{% if tag %} tagged “{{ tag }}”{% endif %}</h1></div>
+<div class="titlebar"><h1>Documents{% if tag %} tagged “{{ tag }}”{% endif %}</h1>
+  <div class="actions">{% if connected %}<a class="button" href="/drafts{% if tag %}?kind=tag&amp;value={{ tag|urlencode }}{% endif %}" title="Have DocWiki's Claude write a summary of the documents with one tag, as a draft for you to check">Draft a page{% if tag %} about “{{ tag }}”{% endif %}</a>{% endif %}</div></div>
 {% if not connected and not total %}
 <div class="notice">The documents live in DocWiki, a separate archive. <a href="/settings/docwiki">Connect it</a> to link to them, read them here and search them.</div>
 {% else %}

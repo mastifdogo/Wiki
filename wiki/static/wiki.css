@@ -227,3 +227,11 @@ a.doclink.unknown { color: var(--muted); text-decoration-style: dotted; }
 .dwproblem ol { margin: .4rem 0 .2rem 1.2rem; padding: 0; }
 .dwproblem li { margin: .3rem 0; }
 .fingerprint { overflow-wrap: anywhere; }
+
+/* Ask and draft pages. */
+.askform input[type=text] { flex: 1 1 auto; min-width: 0; }
+.answer { margin-top: 1.2rem; }
+.answer h2 { margin-top: 0; }
+.answer h3, .beside h3 { font-size: 1rem; margin: 1rem 0 .3rem; }
+.beside { border-style: dashed; }
+.asknote { margin: .8rem 0; }

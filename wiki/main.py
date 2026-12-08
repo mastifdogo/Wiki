@@ -275,6 +275,11 @@ def home(con: sqlite3.Connection = Depends(get_db)):
     return RedirectResponse("/p/home" if pages.get(con, "home") else "/pages", 303)
 
 
+def _page_origin(con: sqlite3.Connection, page_id: int):
+    from .docwiki import drafts
+    return drafts.for_page(con, page_id)
+
+
 @router.get("/p/{slug}")
 def page_view(request: Request, slug: str, con: sqlite3.Connection = Depends(get_db)):
     page = pages.get(con, slug)
@@ -287,6 +292,7 @@ def page_view(request: Request, slug: str, con: sqlite3.Connection = Depends(get
     came_from = request.query_params.get("from", "")
     return page_html(
         request, "page_view.html", page=page, html=pages.render(con, page["body"]),
+        origin=_page_origin(con, page["id"]),
         tags=pages.tags_of(con, page["id"]), backlinks=pages.backlinks(con, page),
         came_from=came_from if pages.redirect_target(con, came_from) else "")
 

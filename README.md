@@ -96,6 +96,14 @@ Either way the steps are the same:
    anything saved: the address and token in `/etc/wiki/docwiki/connect.env`
    (readable by the wiki's user only), the root certificate beside it.
 
+Two things use Claude *inside DocWiki*, on DocWiki's own budget, and only
+when you press the button: **Ask** sends a question and keeps the answer (the
+same question is not paid for twice), and **Documents → Draft a page** has a
+summary written for one tag or correspondent, which stays a draft marked
+"written by Claude, unchecked" until you accept it. Both need a full-access
+token (not `--read-only`). This wiki itself never sends document text
+anywhere.
+
 After that `[[doc:12]]` in a page shows the document's title and date, each
 document has a page here with its text and scans, and the search box also
 searches the documents. The wiki only reads from DocWiki. If DocWiki is

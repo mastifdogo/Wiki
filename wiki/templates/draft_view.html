@@ -1,0 +1,32 @@
+{% set section = "docs" %}
+{% extends "base.html" %}
+{% block title %}Draft: {{ d.title }} · Wiki{% endblock %}
+{% block mainclass %}wide{% endblock %}
+{% block main %}
+<div class="titlebar"><h1>Draft: {{ d.title }}</h1><div class="actions"><a href="/drafts">All drafts</a></div></div>
+<div class="notice warn"><strong>Written by Claude, unchecked.</strong> DocWiki's Claude wrote this from the documents with the {{ d.kind }} “{{ d.value }}”. It is not a wiki page, is not found by search and nothing links to it, until you accept it. Check each statement against the document it cites.</div>
+{% if d.note %}<div class="notice asknote"><strong>Note from DocWiki:</strong> {{ d.note }}</div>{% endif %}
+{% if d.withheld_local_only %}<p class="muted small">{{ d.withheld_local_only }} document{{ "s" if d.withheld_local_only != 1 }} marked local only {{ "were" if d.withheld_local_only != 1 else "was" }} not given to Claude.</p>{% endif %}
+{% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
+{% if saved %}<div class="notice ok">Draft kept. It is still unchecked.</div>{% endif %}
+<form method="post" action="/drafts/{{ d.id }}" class="editor">
+  <label>Title of the page
+    <input type="text" name="title" value="{{ d.title }}" required maxlength="200"></label>
+  <div class="panes">
+    <label class="pane">Text (Markdown)
+      <textarea name="body" id="body" rows="22" hx-post="/preview" hx-trigger="input changed delay:300ms" hx-target="#preview">
+{{ d.markdown }}</textarea></label>
+    <div class="pane"><span class="label">Preview</span>
+      <div id="preview" class="prose preview" aria-live="polite">{{ preview|safe }}</div></div>
+  </div>
+  <label>Tags for the page (separated by commas)
+    <input type="text" name="tags" value="{{ tags }}"></label>
+  <div class="actions">
+    <button class="primary" name="action" value="accept" title="I have checked it: make it a wiki page">Accept as a wiki page</button>
+    <button name="action" value="keep" title="Keep my changes; it stays an unchecked draft">Keep as draft</button>
+    <button class="danger" name="action" value="discard" title="Throw this draft away" formnovalidate>Discard</button>
+  </div>
+</form>
+{% if d.documents %}<section><h2>Documents it was written from</h2>{% set docs = d.documents %}{% include "_doc_brief_list.html" %}</section>{% endif %}
+<p class="muted small">Model <span class="mono">{{ d.model or "not given" }}</span>, prompt <span class="mono">{{ d.prompt or "not given" }}</span>, written {{ d.created_at[:16]|replace("T", " ") }} UTC.</p>
+{% endblock %}

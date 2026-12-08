@@ -187,3 +187,153 @@ def settings_check(request: Request, con: sqlite3.Connection = Depends(get_db)):
 def settings_disconnect(con: sqlite3.Connection = Depends(get_db)):
     connection.disconnect(con)
     return RedirectResponse("/settings/docwiki", 303)
+
+
+# ---------------------------------------------------------------- ask
+
+def _claude_state(con: sqlite3.Connection) -> str:
+    """DocWiki's own word on whether its Claude is available (a free status call)."""
+    try:
+        return str((connection.status(con).get("claude") or {}).get("state") or "")
+    except Unavailable:
+        return ""
+
+
+def _ask_page(request: Request, con: sqlite3.Connection, status: int = 200, **ctx):
+    from . import ask
+    base = {"asked": None, "question": "", "problem": None, "saved": None, "matches": None, "answer_html": "",
+            "history": ask.history(con), "connected": connection.config() is not None,
+            "claude": _claude_state(con) if connection.config() else ""}
+    base.update(ctx)
+    return page_html(request, "ask.html", status, **base)
+
+
+def _show_question(request: Request, con: sqlite3.Connection, q: dict, **ctx):
+    from .. import links
+    from . import ask
+    return _ask_page(request, con, asked=q, question=q["question"],
+                     answer_html=links.render(con, q["answer"]) if q["answer"] else "",
+                     matches=ask.local_matches(con, q["question"]), **ctx)
+
+
+@router.get("/ask")
+def ask_form(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    return _ask_page(request, con)          # opening the page asks nothing
+
+
+@router.post("/ask")
+def ask_send(request: Request, question: str = Form(""), again: str = Form(""),
+             con: sqlite3.Connection = Depends(get_db)):
+    """The only place a question is sent, and only because the button was pressed."""
+    from . import ask
+    question = " ".join(question.split())
+    if len(question) < 3:
+        return _ask_page(request, con, 400, question=question,
+                         problem=connection.Problem("other", "Type a question first", ""))
+    saved = ask.saved_answer(con, question)
+    if saved and again != "yes":            # already paid for: show it, do not ask again
+        return RedirectResponse(f"/ask/{saved['id']}?saved=1", 303)
+    try:
+        q = ask.ask(con, question)
+    except Unavailable as exc:
+        return _ask_page(request, con, 502, question=question, problem=exc.problem,
+                         matches=ask.local_matches(con, question))
+    return RedirectResponse(f"/ask/{q['id']}", 303)
+
+
+@router.get("/ask/{question_id}")
+def ask_view(request: Request, question_id: int, saved: str = "", con: sqlite3.Connection = Depends(get_db)):
+    from . import ask
+    q = ask.get(con, question_id)
+    if q is None:
+        return RedirectResponse("/ask", 303)
+    return _show_question(request, con, q, saved=bool(saved))
+
+
+@router.post("/ask/{question_id}/page")
+def ask_to_page(request: Request, question_id: int, con: sqlite3.Connection = Depends(get_db)):
+    """Opens the page editor filled in with the question and answer. Nothing
+    is a page until the person saves it there."""
+    from .. import pages
+    from . import ask
+    q = ask.get(con, question_id)
+    if q is None:
+        return RedirectResponse("/ask", 303)
+    title, body = ask.page_text(q)
+    return page_html(request, "page_edit.html", page=None, title=title, body=body, tags="", comment="",
+                     base_rev=0, error="", preview=pages.render(con, body), files=[],
+                     notice="This is the answer as a new page. Check it against the documents, change what"
+                            " you like, then save.")
+
+
+# ---------------------------------------------------------------- draft pages from summaries
+
+def _drafts_page(request: Request, con: sqlite3.Connection, status: int = 200, **ctx):
+    from . import drafts
+    tags = [name for name, _ in mirror.tags(con) if name != "local_only"]
+    base = {"waiting": drafts.waiting(con), "tags": tags, "problem": None, "kind": "tag", "value": "",
+            "connected": connection.config() is not None,
+            "claude": _claude_state(con) if connection.config() else ""}
+    base.update(ctx)
+    return page_html(request, "drafts.html", status, **base)
+
+
+@router.get("/drafts")
+def drafts_list(request: Request, kind: str = "tag", value: str = "", con: sqlite3.Connection = Depends(get_db)):
+    return _drafts_page(request, con, kind=kind if kind in ("tag", "correspondent") else "tag", value=value)
+
+
+@router.post("/drafts")
+def drafts_request(request: Request, kind: str = Form("tag"), value: str = Form(""),
+                   con: sqlite3.Connection = Depends(get_db)):
+    """The only place a summary is asked for, and only because the button was pressed."""
+    from . import drafts
+    try:
+        d = drafts.request(con, kind, value)
+    except Unavailable as exc:
+        return _drafts_page(request, con, 503 if exc.problem.http == 503 else 400, problem=exc.problem,
+                            kind=kind, value=value)
+    return RedirectResponse(f"/drafts/{d['id']}", 303)
+
+
+def _draft_view(request: Request, con: sqlite3.Connection, d: dict, status: int = 200, error: str = "",
+                saved: bool = False, tags: str = ""):
+    from .. import links
+    return page_html(request, "draft_view.html", status, d=d, error=error, saved=saved, tags=tags,
+                     preview=links.render(con, d["markdown"]))
+
+
+@router.get("/drafts/{draft_id}")
+def draft_view(request: Request, draft_id: int, con: sqlite3.Connection = Depends(get_db)):
+    from . import drafts
+    d = drafts.get(con, draft_id)
+    if d is None or d["status"] == "discarded":
+        return RedirectResponse("/drafts", 303)
+    if d["status"] == "accepted" and d["page_id"]:
+        from .. import pages
+        page = pages.get_by_id(con, d["page_id"])
+        if page:
+            return RedirectResponse(f"/p/{page['slug']}", 303)
+    return _draft_view(request, con, d)
+
+
+@router.post("/drafts/{draft_id}")
+def draft_save(request: Request, draft_id: int, title: str = Form(""), body: str = Form(""),
+               tags: str = Form(""), action: str = Form("keep"), con: sqlite3.Connection = Depends(get_db)):
+    from .. import pages
+    from . import drafts
+    d = drafts.get(con, draft_id)
+    if d is None or d["status"] != "unchecked":
+        return RedirectResponse("/drafts", 303)
+    if action == "discard":
+        drafts.discard(con, draft_id)
+        return RedirectResponse("/drafts", 303)
+    drafts.keep_edit(con, draft_id, title, body)
+    d = drafts.get(con, draft_id)
+    if action != "accept":
+        return _draft_view(request, con, d, saved=True, tags=tags)
+    try:
+        page = drafts.accept(con, d, pages.parse_tags(tags))
+    except pages.PageError as e:
+        return _draft_view(request, con, d, 400, error=str(e), tags=tags)
+    return RedirectResponse(f"/p/{page['slug']}", 303)

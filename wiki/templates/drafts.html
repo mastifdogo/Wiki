@@ -1,0 +1,31 @@
+{% set section = "docs" %}
+{% extends "base.html" %}
+{% block title %}Draft pages · Wiki{% endblock %}
+{% block head %}<script src="/static/waiting.js" defer></script>{% endblock %}
+{% block main %}
+<div class="titlebar"><h1>Draft a page from documents</h1><div class="actions"><a href="/docs">Documents</a></div></div>
+{% if not connected %}
+<div class="notice">Summaries are written by DocWiki. <a href="/settings/docwiki">Connect DocWiki</a> first.</div>
+{% else %}
+<p class="muted">DocWiki has Claude write a summary of the documents that carry one tag, or come from one correspondent, with each statement citing its document. It comes back as a <strong>draft</strong>: it is not a wiki page until you have checked it and accepted it. Each summary costs some of DocWiki's monthly Claude budget and can take a minute or two. Documents marked local only are never given to Claude.</p>
+{% if claude in ("cap", "no_key") %}<div class="notice warn">DocWiki says Claude is not available there right now ({{ "its spending limit is reached" if claude == "cap" else "it has no API key" }}). A summary cannot be written until that changes.</div>{% endif %}
+{% if problem %}{% set p = problem %}{% include "_docwiki_problem.html" %}{% endif %}
+<form method="post" action="/drafts" class="card stack" data-waiting="DocWiki is writing the summary. Claude is reading the documents; this can take a minute or two">
+  <div class="segmented" role="radiogroup" aria-label="About">
+    <label><input type="radio" name="kind" value="tag"{% if kind == "tag" %} checked{% endif %}> A tag</label>
+    <label><input type="radio" name="kind" value="correspondent"{% if kind == "correspondent" %} checked{% endif %}> A correspondent</label>
+  </div>
+  <label>Which one
+    <input type="text" name="value" value="{{ value }}" list="known-tags" required placeholder="housing, or Riverside Water Company"></label>
+  <datalist id="known-tags">{% for t in tags %}<option value="{{ t }}">{% endfor %}</datalist>
+  <p class="muted small">Type the tag or the correspondent's name exactly as DocWiki has it.</p>
+  <p><button class="primary">Write a draft</button></p>
+</form>
+<p class="notice" data-waiting-note hidden role="status"></p>
+{% endif %}
+<section aria-labelledby="w">
+  <h2 id="w">Drafts waiting to be checked</h2>
+  {% if waiting %}<ul class="results">{% for d in waiting %}<li><a href="/drafts/{{ d.id }}">{{ d.title }}</a> <span class="badge warn">written by Claude, unchecked</span> <span class="muted small">{{ d.kind }} “{{ d.value }}”, {{ d.created_at[:10] }}</span></li>{% endfor %}</ul>
+  {% else %}<p class="muted">None.</p>{% endif %}
+</section>
+{% endblock %}
