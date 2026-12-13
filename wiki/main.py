@@ -63,6 +63,10 @@ def create_app() -> FastAPI:
         response.headers["Referrer-Policy"] = "same-origin"
         if not path.startswith("/static/"):
             response.headers["Cache-Control"] = "no-store"
+        elif "Cache-Control" not in response.headers:
+            # Ask each time whether it changed (an ETag answer is tiny), so the
+            # pages after an update never run with the stylesheet from before it.
+            response.headers["Cache-Control"] = "no-cache"
         return response
 
     app.include_router(router)
