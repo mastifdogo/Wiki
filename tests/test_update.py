@@ -1,6 +1,7 @@
 """The root updater (deploy/wiki-update), run in a scratch directory against a
 stand-in for GitHub: a local server with the same two addresses the updater
 uses (/releases/latest redirecting to a tag, and /releases/download/...)."""
+import gzip
 import hashlib
 import io
 import json
@@ -46,14 +47,17 @@ def release(version: str, look: str = "kept") -> bytes:
     with zipfile.ZipFile(whl, "w") as z:
         for path, data in files.items():
             if not path.startswith("deploy/"):
-                z.writestr(path, data)
+                # A fixed date: the stand-in builds the tarball once for
+                # SHA256SUMS and again for the download, and both must match.
+                z.writestr(zipfile.ZipInfo(path, date_time=(2020, 1, 1, 0, 0, 0)), data)
     entries = [(f"{name}/VERSION", version.encode() + b"\n"),
                (f"{name}/deploy/install.sh", install),
                (f"{name}/look.lock", lock.encode()),
                (f"{name}/wheels/wiki-{version[1:]}-py3-none-any.whl", whl.getvalue())]
     entries += [(f"{name}/{p}", d) for p, d in files.items() if p.startswith("deploy/")]
     buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as tar:
+    # mtime=0 for the same reason: built twice, it must come out the same.
+    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz, tarfile.open(fileobj=gz, mode="w") as tar:
         for path, data in entries:
             info = tarfile.TarInfo(path)
             info.size, info.mode = len(data), 0o755
