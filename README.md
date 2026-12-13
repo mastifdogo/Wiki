@@ -77,6 +77,15 @@ A container made from the template installs the newest release by itself on
 its first start (it needs to reach github.com). Later updates: the **Updates**
 page.
 
+Updates never change how the wiki looks, or its web server (Caddy): only the
+admin pages (Settings, Updates, first setup) can get a new look. A release
+that would change the rest is refused, with a message on the **Updates**
+page. To take one anyway, run this in the container as root:
+
+```bash
+wiki-update --accept-look
+```
+
 ### Connecting DMS
 
 DMS is the document archive. Its API and some file and setting names here

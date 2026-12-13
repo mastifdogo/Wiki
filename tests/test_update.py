@@ -8,25 +8,53 @@ import os
 import subprocess
 import tarfile
 import threading
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
-UPDATER = Path(__file__).parent.parent / "deploy" / "wiki-update"
+REPO = Path(__file__).parent.parent
+UPDATER = REPO / "deploy" / "wiki-update"
+LOCK = (REPO / "deploy" / "look.lock").read_text()
 ARCH = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True
                       ).stdout.strip() or "amd64"
 
 
-def release(version: str) -> bytes:
-    """A release whose installer just records the version it installed."""
+def release(version: str, look: str = "kept") -> bytes:
+    """A release whose installer just records the version and look lock it
+    installed. Its wheel and deploy/ hold the locked files as they are in this
+    repository. look="changed": app.css and the lock both change (a new look);
+    look="forged": app.css changes but the lock doesn't."""
     name = f"wiki-{version}-linux-{ARCH}"
     install = ('#!/bin/sh\nset -eu\n[ ! -e "$WIKI_UPDATE_ROOT/break-install" ] || exit 1\n'
-               'cp "$(dirname "$0")/../VERSION" "$WIKI_UPDATE_ROOT/usr/local/lib/wiki/VERSION"\n').encode()
+               'here="$(dirname "$0")/.."\n'
+               'cp "$here/VERSION" "$WIKI_UPDATE_ROOT/usr/local/lib/wiki/VERSION"\n'
+               'cp "$here/look.lock" "$WIKI_UPDATE_ROOT/usr/local/lib/wiki/look.lock"\n').encode()
+    lock = LOCK
+    files = {}
+    for line in LOCK.splitlines():
+        path = line.split("  ", 1)[1]
+        files[path] = (REPO / path).read_bytes()
+    if look in ("changed", "forged"):
+        files["wiki/static/app.css"] += b"\nbody { background: hotpink; }\n"
+    if look == "changed":
+        new = hashlib.sha256(files["wiki/static/app.css"]).hexdigest()
+        lock = "".join(f"{new}  {ln.split('  ', 1)[1]}\n" if ln.endswith("  wiki/static/app.css")
+                       else ln + "\n" for ln in LOCK.splitlines())
+    whl = io.BytesIO()
+    with zipfile.ZipFile(whl, "w") as z:
+        for path, data in files.items():
+            if not path.startswith("deploy/"):
+                z.writestr(path, data)
+    entries = [(f"{name}/VERSION", version.encode() + b"\n"),
+               (f"{name}/deploy/install.sh", install),
+               (f"{name}/look.lock", lock.encode()),
+               (f"{name}/wheels/wiki-{version[1:]}-py3-none-any.whl", whl.getvalue())]
+    entries += [(f"{name}/{p}", d) for p, d in files.items() if p.startswith("deploy/")]
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-        for path, data in ((f"{name}/VERSION", version.encode() + b"\n"),
-                           (f"{name}/deploy/install.sh", install)):
+        for path, data in entries:
             info = tarfile.TarInfo(path)
             info.size, info.mode = len(data), 0o755
             tar.addfile(info, io.BytesIO(data))
@@ -37,6 +65,7 @@ class Hub:
     def __init__(self):
         self.latest = "v1.1.0"
         self.tamper = False
+        self.look = "kept"
         self.health = True
         hub = self
 
@@ -60,7 +89,7 @@ class Hub:
                 prefix = f"/me/wiki/releases/download/{hub.latest}/"
                 body = None
                 if self.path.startswith(prefix):
-                    tarball = release(hub.latest)
+                    tarball = release(hub.latest, hub.look)
                     name = f"wiki-{hub.latest}-linux-{ARCH}.tar.gz"
                     if self.path == prefix + "SHA256SUMS":
                         body = f"{hashlib.sha256(tarball).hexdigest()}  {name}\n".encode()
@@ -90,6 +119,7 @@ def box(tmp_path):
         (root / d).mkdir(parents=True)
     (root / "etc/wiki/update-repo").write_text("me/wiki\n")
     (root / "usr/local/lib/wiki/VERSION").write_text("v1.0.0\n")
+    (root / "usr/local/lib/wiki/look.lock").write_text(LOCK)
     (root / "var/lib/wiki/wiki.db").write_text("database before the update")
     fake = tmp_path / "fakebin"
     fake.mkdir()
@@ -101,11 +131,11 @@ def box(tmp_path):
     for f in (fake / "systemctl", fake / "chgrp", root / "usr/local/bin/wiki"):
         f.chmod(0o755)
 
-    def run():
+    def run(*args):
         env = {"PATH": f"{fake}:{os.environ['PATH']}", "WIKI_UPDATE_ROOT": str(root),
                "WIKI_UPDATE_GITHUB": hub.url, "WIKI_UPDATE_HEALTH_URL": hub.url + "/healthz",
                "WIKI_UPDATE_HEALTH_TRIES": "1", "no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"}
-        return subprocess.run(["sh", str(UPDATER)], env=env, capture_output=True, text=True)
+        return subprocess.run(["sh", str(UPDATER), *args], env=env, capture_output=True, text=True)
 
     def status():
         f = root / "var/lib/wiki/update-status/status.json"
@@ -192,3 +222,42 @@ def test_a_prerelease_style_older_version_is_not_installed(box):
     box.hub.latest = "v0.9.0"
     (box.cfg / "run-now").touch()
     assert box.run().returncode == 0 and box.version() == "v1.0.0"
+
+
+def test_a_release_that_changes_the_look_is_refused(box):
+    box.hub.look = "changed"
+    (box.cfg / "run-now").touch()
+    r = box.run()
+    assert r.returncode == 1
+    assert box.version() == "v1.0.0"
+    st = box.status()
+    assert st["state"] == "error"
+    assert "only change the admin pages" in st["message"] and "wiki-update --accept-look" in st["message"]
+    assert (box.root / "usr/local/lib/wiki/look.lock").read_text() == LOCK
+    assert "restart" not in box.systemctl()
+
+
+def test_root_can_accept_a_new_look(box):
+    box.hub.look = "changed"
+    r = box.run("--accept-look")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert box.version() == "v1.1.0"
+    assert (box.root / "usr/local/lib/wiki/look.lock").read_text() != LOCK
+
+
+def test_a_release_whose_files_do_not_match_its_lock_is_refused(box):
+    box.hub.look = "forged"
+    r = box.run("--accept-look")                               # not even when accepted
+    assert r.returncode == 1
+    assert box.version() == "v1.0.0" and "do not match its look.lock" in box.status()["message"]
+
+
+def test_a_container_from_before_the_lock_takes_the_first_locked_release(box):
+    (box.root / "usr/local/lib/wiki/look.lock").unlink()
+    (box.cfg / "run-now").touch()
+    assert box.run().returncode == 0 and box.version() == "v1.1.0"
+    assert (box.root / "usr/local/lib/wiki/look.lock").read_text() == LOCK
+
+
+def test_an_unknown_argument_is_refused(box):
+    assert box.run("--force").returncode == 2 and box.version() == "v1.0.0"

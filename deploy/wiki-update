@@ -10,15 +10,21 @@
 #      so GitHub's 60-an-hour API limit doesn't apply);
 #   2. if it is newer than the installed version: downloads the release and
 #      SHA256SUMS into a root-only cache, checks the checksum and the contents;
-#   3. copies the database, keeps a copy of the installed program, runs the
+#   3. refuses it if it would change the wiki's look or its web server (the
+#      look lock: only the admin pages may change in an update);
+#   4. copies the database, keeps a copy of the installed program, runs the
 #      release's own deploy/install.sh and restarts the service;
-#   4. checks the service answers; if not, puts the copy back and restarts;
-#   5. writes what happened to $STATUS_DIR/status.json for the app to show.
+#   5. checks the service answers; if not, puts the copy back and restarts;
+#   6. writes what happened to $STATUS_DIR/status.json for the app to show.
 #
 # The application runs unprivileged and only ever *asks*: it writes request
 # files into CONFIG_DIR, which it owns. This script reads nothing else the
 # app wrote, takes the repository from a root-owned file, and validates every
-# value. See references/updates.md. POSIX sh: needs curl, sha256sum, tar.
+# value. See references/updates.md. POSIX sh: needs curl, sha256sum, tar, python3.
+#
+#   wiki-update                 what the units run
+#   wiki-update --accept-look   root, by hand: check now, and install the
+#                               release even if it changes the locked look
 set -eu
 
 APP=wiki
@@ -56,6 +62,12 @@ status() { # state message [installed]
 # A request file is deleted before acting on it: a failing update must not be
 # started again and again by the .path unit.
 manual=no
+accept_look=no
+case ${1:-} in
+	"") ;;
+	--accept-look) manual=yes; accept_look=yes ;;
+	*) echo "usage: $APP-update [--accept-look]" >&2; exit 2 ;;
+esac
 if [ -e "$CONFIG_DIR/run-now" ]; then rm -f "$CONFIG_DIR/run-now"; manual=yes; fi
 auto=no
 # "auto" holds "on" when the app's "update automatically" switch is on. Only the
@@ -107,9 +119,41 @@ got=$(sha256sum "$work/$name" | cut -d' ' -f1)
 [ -n "$want" ] && [ "$want" = "$got" ] || fail "checksum mismatch for $name"
 tar -xzf "$work/$name" -C "$work" --no-same-owner || fail "could not unpack $name"
 dir="$work/$APP-$LATEST-linux-$ARCH"
-for f in deploy/install.sh; do [ -e "$dir/$f" ] || fail "the release is missing $f"; done
+for f in deploy/install.sh look.lock; do [ -e "$dir/$f" ] || fail "the release is missing $f"; done
 
-# --- 3. Back up, keep a copy, install, restart ----------------------------------
+# --- 3. The look lock ----------------------------------------------------------------
+# Updates change the admin pages only. The wiki's look (its stylesheets, themes
+# and icons) and its web server's configuration are listed with their SHA-256 in
+# look.lock. The release's files must match its own lock, and that lock must be
+# the one installed, unless root ran `wiki-update --accept-look`. A container
+# from before the lock has none installed: the first locked release sets it.
+python3 -I - "$dir" <<'PY' || fail "$LATEST's files do not match its look.lock"
+import glob, hashlib, sys, zipfile
+top = sys.argv[1]
+wheels = glob.glob(f"{top}/wheels/wiki-*.whl")
+whl = zipfile.ZipFile(wheels[0]) if len(wheels) == 1 else None
+for line in open(f"{top}/look.lock"):
+    digest, path = line.rstrip("\n").split("  ", 1)
+    if ".." in path.split("/") or path.startswith("/"):
+        sys.exit(f"bad path {path}")
+    if path.startswith("deploy/"):
+        data = open(f"{top}/{path}", "rb").read()
+    elif whl is not None:
+        data = whl.read(path)
+    else:
+        sys.exit("no wiki wheel")
+    if hashlib.sha256(data).hexdigest() != digest:
+        sys.exit(f"{path} differs")
+PY
+if [ -e "$LIB/look.lock" ] && ! cmp -s "$LIB/look.lock" "$dir/look.lock"; then
+	if [ "$accept_look" = yes ]; then
+		log "$LATEST changes the locked look; installing it because --accept-look was given"
+	else
+		fail "$LATEST would change the wiki's look or its web server, and updates may only change the admin pages. Nothing was installed. To take it anyway, run as root in the container: wiki-update --accept-look"
+	fi
+fi
+
+# --- 4. Back up, keep a copy, install, restart ----------------------------------
 # A copy of the database that a rollback can put back. It stays on the
 # container's own disk: the nightly backup to the NFS export is a separate thing and
 # may not be reachable. No copy, no update.
@@ -153,7 +197,7 @@ fi
 systemctl daemon-reload
 systemctl restart "$APP.service" || true
 
-# --- 4. Did it start? ------------------------------------------------------------
+# --- 5. Did it start? ------------------------------------------------------------
 if ! healthy; then
 	rollback
 	fail "$LATEST did not start correctly; $CURRENT was put back"

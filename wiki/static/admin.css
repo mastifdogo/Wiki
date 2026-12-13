@@ -1,0 +1,9 @@
+/* The admin pages only: Settings (and its Backups and DMS pages, Change
+   password), Updates and first setup. base.html loads this file on those
+   pages and nowhere else.
+
+   This is the one stylesheet an update may change. app.css, wiki.css,
+   theme.js, the capture app's look and Caddy's configuration are locked
+   (deploy/look.lock): the wiki and its web server keep their look across
+   updates. Style admin pages here, scoped under body.admin, using app.css's
+   variables, and leave the shared files alone. */

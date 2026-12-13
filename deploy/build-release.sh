@@ -9,6 +9,8 @@ set -eu
 VERSION=${1:?usage: build-release.sh VERSION}
 PYVER=313
 cd "$(dirname "$0")/.."
+# The wiki's look and its web server are locked: only the admin pages may change.
+python3 tools/look_lock.py
 name="wiki-$VERSION-linux-amd64"
 out="dist/$name"
 rm -rf "$out" "dist/$name.tar.gz"
@@ -21,6 +23,7 @@ python3 -m pip wheel --quiet --no-deps --wheel-dir "$out/wheels" .
 ls "$out"/wheels/wiki-*.whl >/dev/null
 
 cp requirements.lock "$out/"
+cp deploy/look.lock "$out/look.lock"
 echo "$VERSION" >"$out/VERSION"
 for f in install.sh wiki-update wiki-tls wiki-motd wiki.service wiki-worker.service \
 	wiki-backup.service wiki-backup.timer wiki-update.service wiki-update.timer \

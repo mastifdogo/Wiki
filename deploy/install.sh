@@ -16,7 +16,7 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 log() { echo "$APP-install: $*"; }
 
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
-for f in VERSION requirements.lock wheels deploy/wiki.service; do
+for f in VERSION requirements.lock look.lock wheels deploy/wiki.service; do
 	[ -e "$here/$f" ] || { echo "$here is not a wiki release (no $f)" >&2; exit 1; }
 done
 
@@ -43,6 +43,8 @@ python3 -m venv "$LIB/venv"
 	--require-hashes -r "$here/requirements.lock"
 "$LIB/venv/bin/pip" install --quiet --no-index --no-deps "$here"/wheels/wiki-*.whl
 install -m 0644 "$here/VERSION" "$LIB/VERSION"
+# The look this container keeps: the updater refuses a release whose lock differs.
+install -m 0644 "$here/look.lock" "$LIB/look.lock"
 # Relative, so it means the same from inside and outside the image.
 ln -sfn "../lib/$APP/venv/bin/wiki" /usr/local/bin/wiki
 
