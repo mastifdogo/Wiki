@@ -23,48 +23,32 @@ pct create <ctid> local:vztmpl/debian-13-wiki_amd64.tar.zst --hostname wiki --un
 
 ### Backups to a NAS
 
-The wiki backs up every night to one of two places, chosen on
-**Settings → Backups** (the default is the first):
+The wiki backs up every night to an **NFS export** on your NAS, chosen on
+**Settings → Backups**. It writes to the NAS over NFSv4.2 itself (TCP port
+2049, from a reserved port, as the NAS expects), so nothing is mounted on the
+Proxmox host and no `chown` is needed.
 
-- **A folder mounted into this container** at `/backup`, which the Proxmox
-  host mounts from the NAS (below). ZFS snapshots and replication on the NAS
-  then cover the backups too. The newest 14 are kept.
-- **An NFS export**: the wiki writes to the NAS over NFSv4.2 itself (TCP port
-  2049, from a reserved port, as the NAS expects), so nothing is mounted on
-  the host and no `chown` is needed. Fill in the server, the export path, a
-  folder inside it, the user and group ids to write as, and how many days to
-  keep; press **Test**, then **Save**. On the NAS: turn on NFSv4, limit the
-  export to the container's address, set a Mapall user that owns only that
-  dataset, and leave "Allow non-root mount" off. The same page lists the
-  backups on the export and downloads one for `wiki import`.
+1. On the NAS: a dataset of its own, NFSv4 turned on, the export limited to
+   the container's address, a Mapall user that owns only that dataset, and
+   "Allow non-root mount" left off. Add a periodic ZFS snapshot task on it,
+   since the wiki removes its own old backups.
+2. In the wiki, fill in the server, the export path, a folder inside it, the
+   user and group ids to write as, and how many days to keep. Press **Test**,
+   then **Save**.
 
-For the mounted folder, before the first start:
+The same page lists the backups on the export and downloads one for
+`wiki import`. Until an export is chosen the wiki still works, and its
+Settings page and `wiki doctor` say that no backups are being made. A backup
+holds the pages, recipes, photos and attachments. It never holds the DMS
+token, the API key or the certificate key.
 
-1. Add the NAS share to Proxmox (Datacenter → Storage → Add → NFS). It is
-   then mounted on the host at `/mnt/pve/<storage name>`.
-2. Make a folder for the wiki and give it to the wiki's user. Inside the
-   container that user is number 990, which the host sees as 100990:
+A wiki that backed up to a folder mounted at `/backup` before 0.3 shows
+"Backups are not set up" after updating: choose the NFS export, and remove
+the old mount from the host if nothing else uses it
+(`pct set <ctid> --delete mp0`, with the container stopped).
 
-   ```bash
-   mkdir -p /mnt/pve/nas/docs/backups/wiki
-   ```
-
-   ```bash
-   chown 100990:100990 /mnt/pve/nas/docs/backups/wiki
-   ```
-
-   If the NAS refuses the `chown` (it maps all users to one), set the share's
-   "map all users" option to a user that may write there instead.
-3. Pass it into the container:
-
-   ```bash
-   pct set <ctid> -mp0 /mnt/pve/nas/docs/backups/wiki,mp=/backup
-   ```
-
-Without either the wiki still works; its Settings page and `wiki doctor` say
-that no backups are being made. A backup holds the pages, recipes, photos
-and attachments. It never holds the DMS token, the API key or the
-certificate key.
+An update also keeps a copy of the database on the container's own disk, so
+it can roll back if the new version doesn't start. That copy is not a backup.
 
 ### First start
 

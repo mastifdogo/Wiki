@@ -8,7 +8,7 @@ from conftest import save
 from fake_nfs import start_fake_nfs
 from wiki import backup, cli
 
-FORM = {"mode": "nfs", "server": "127.0.0.1", "export": "/mnt/tank/backups", "directory": "wiki",
+FORM = {"server": "127.0.0.1", "export": "/mnt/tank/backups", "directory": "wiki",
         "uid": "3000", "gid": "3001", "keep_days": "30"}
 
 
@@ -19,7 +19,6 @@ def nas(tmp_path, monkeypatch):
     exp.mkdir(parents=True)
     srv = start_fake_nfs(str(root))
     monkeypatch.setenv("NFS_CLIENT_PORT", str(srv.port))
-    monkeypatch.setenv("WIKI_BACKUP_DIR", str(tmp_path / "no-such-mount"))   # the folder is never used
     yield exp
     srv.close()
 
@@ -28,20 +27,20 @@ def test_form_is_checked_and_nothing_saved_when_wrong(client, con, nas):
     r = client.post("/settings/backups", data={**FORM, "export": "tank", "uid": "-1", "keep_days": "0"})
     assert r.status_code == 422
     assert "Not saved" in r.text and "Export path" in r.text and "User id" in r.text and "Keep for" in r.text
-    assert backup.place(con)["mode"] == "folder"
+    assert not backup.configured(backup.place(con))
 
 
 def test_test_button_writes_nothing_and_saves_nothing(client, con, nas):
     r = client.post("/settings/backups", data={**FORM, "action": "test"})
     assert r.status_code == 200 and 'notice ok' in r.text, r.text
-    assert backup.place(con)["mode"] == "folder"
+    assert not backup.configured(backup.place(con))
     assert [p.name for p in nas.rglob("*") if p.is_file()] == []
 
 
 def test_nightly_backup_goes_to_the_export_and_can_be_fetched_back(client, con, nas, tmp_path):
     save(client, "Garden", "Tomatoes and basil")
     r = client.post("/settings/backups", data={**FORM, "action": "save"})
-    assert r.status_code == 303 and backup.place(con)["mode"] == "nfs"
+    assert r.status_code == 303 and backup.configured(backup.place(con))
     assert "127.0.0.1:/mnt/tank/backups/wiki" in client.get("/settings").text
 
     assert cli.main(["backup"]) == 0                          # what wiki-backup.service runs
@@ -97,12 +96,11 @@ def test_only_backup_folders_can_be_fetched(client, con, nas):
 def test_signed_out_cannot_see_or_change_it(anon, con, nas):
     assert anon.get("/settings/backups").status_code == 303
     assert anon.post("/settings/backups", data=FORM).status_code == 401
-    assert backup.place(con)["mode"] == "folder"
+    assert not backup.configured(backup.place(con))
 
 
-def test_back_to_the_folder_keeps_the_export_typed_in(client, con, nas):
-    client.post("/settings/backups", data=FORM)
-    client.post("/settings/backups", data={**FORM, "mode": "folder"})
-    p = backup.place(con)
-    assert p["mode"] == "folder" and p["server"] == "127.0.0.1" and p["uid"] == 3000
-    assert "does not exist, so no backups are being made" in client.get("/settings/backups").text
+def test_the_page_offers_only_the_nfs_export(client, con, nas):
+    page = client.get("/settings/backups").text
+    assert 'name="mode"' not in page and "<code>/backup" not in page and 'name="server"' in page
+    client.post("/settings/backups", data={**FORM, "mode": "folder"})   # an old form: mode is ignored
+    assert backup.configured(backup.place(con))

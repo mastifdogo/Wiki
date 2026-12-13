@@ -111,8 +111,8 @@ for f in deploy/install.sh; do [ -e "$dir/$f" ] || fail "the release is missing 
 
 # --- 3. Back up, keep a copy, install, restart ----------------------------------
 # A copy of the database that a rollback can put back. It stays on the
-# container's own disk: the nightly backup to /backup is a separate thing and
-# may not be mounted. No copy, no update.
+# container's own disk: the nightly backup to the NFS export is a separate thing and
+# may not be reachable. No copy, no update.
 status running "Copying the database before installing $LATEST…"
 snapshot=$DATA/pre-update.db
 if [ -e "$DATA/wiki.db" ]; then

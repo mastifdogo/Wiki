@@ -40,7 +40,7 @@ INSTALL_NEEDS_NETWORK=0
 # A command run inside the finished image, as the service user, that proves
 # the application really works there (see pitfall 12). Empty for none, e.g.
 #   SMOKE_TEST="/usr/local/bin/$APP --version"
-SMOKE_TEST='wiki --version; export WIKI_DATA_DIR=/tmp/smoke WIKI_BACKUP_DIR=/tmp WIKI_BACKUP_ANY_DIR=1; wiki migrate; wiki doctor; pdftoppm -v; /usr/local/lib/wiki/venv/bin/python -c "import anthropic, PIL, fastapi, uvicorn"'
+SMOKE_TEST='wiki --version; export WIKI_DATA_DIR=/tmp/smoke; wiki migrate; wiki doctor; pdftoppm -v; /usr/local/lib/wiki/venv/bin/python -c "import anthropic, PIL, fastapi, uvicorn"'
 # ------------------------------------------------------------------------------------
 
 SUITE=trixie # Debian 13

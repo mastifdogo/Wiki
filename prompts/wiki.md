@@ -6,7 +6,7 @@ Both servers use the same HTTPS scheme: Caddy in front, each with **its own** Ca
 
 ## My setup (edit me)
 - Proxmox VE host, unprivileged container, nesting on, Debian current stable. LAN + Tailscale access, single user.
-- The only NAS access is the backups folder: the host's NFSv4.2 mount at /mnt/pve/nas/docs/backups/wiki, bind-mounted into the container at /backup.
+- The only NAS access is the backups: an NFS export the wiki writes to itself over NFSv4.2 (no mount on the host), chosen on Settings → Backups.
 - Names the wiki is reached by: wiki.lan, the container IP, the Tailscale name  ← edit
 - DMS address: https://dms.lan  ← edit (must be one of the DMS's `TLS_NAMES`)
 - DMS API: **1.1 or later** (HTTPS only; `http://…:8080` no longer answers). Its `openapi.json` is in this repo at `contracts/dms-openapi.json`. Build and test against it; if it differs from the skill's reference, the file wins.
@@ -75,23 +75,23 @@ Read this spec, both skills and the DMS OpenAPI file, ask me up to 5 questions t
 - /opt/wiki, /etc/wiki/wiki.env (0640 root:wiki), service user `wiki` with fixed UID/GID 990 (100990 on the host), units `wiki-web`, `wiki-backup.timer`, `wiki-firstboot`, `caddy`, plus the ordering drop-ins (Caddy after firstboot). Recommend 512 MB RAM, 1 core, 4 GB disk, with `MemoryMax=` set.
 - mmdebstrap `--variant=apt` with an explicit package list including `login`, `systemd-sysv`, `dbus`, `ca-certificates`, `openssl`, network tools, `openssh-server`, `caddy`. Assert /usr/bin/login, /sbin/init, caddy and the venv's python and uvicorn.
 - No secrets, host keys, machine-id, hostname, Caddy PKI data or DMS root certificate in the image. Run check-template.py on the result.
-- First boot (idempotent, works without systemd): host keys, app secret, admin password in a root-only file named in /etc/motd with a forced change at first login, DB migrations, set `TLS_NAMES` and write the Caddyfile, start Caddy once to create the CA and read its fingerprint, check /backup is mounted and writable and print the exact host fix if not, write motd with the https URL and root fingerprint, state file last.
-- Nightly backup to /backup: SQLite online backup as dated files with retention, a Markdown export of all pages as a zip, attachments, and a RESTORE.txt. Never include the env file, API key, DMS token or CA key. The DMS root certificate may be included (it is public). If /backup is missing, warn on the status page and never fall back elsewhere.
-- `wiki doctor` CLI: DB, /backup mount and ownership, DMS reachable, DMS certificate trusted and covering the configured name, DMS root fingerprint matching `/status`, token valid, API key, free space, own TLS names, own leaf expiry and renewal, own root fingerprint, and the container's clock (NTP synced).
+- First boot (idempotent, works without systemd): host keys, app secret, admin password in a root-only file named in /etc/motd with a forced change at first login, DB migrations, set `TLS_NAMES` and write the Caddyfile, start Caddy once to create the CA and read its fingerprint, say that no backups are made until an NFS export is chosen, write motd with the https URL and root fingerprint, state file last.
+- Nightly backup to the NFS export: SQLite online backup as dated files with retention, a Markdown export of all pages as a zip, attachments, and a RESTORE.txt. Never include the env file, API key, DMS token or CA key. The DMS root certificate may be included (it is public). If no export is chosen, say so on the Settings page and never fall back elsewhere.
+- `wiki doctor` CLI: DB, whether backups are set up, DMS reachable, DMS certificate trusted and covering the configured name, DMS root fingerprint matching `/status`, token valid, API key, free space, own TLS names, own leaf expiry and renewal, own root fingerprint, and the container's clock (NTP synced).
 - `wiki export` and `wiki import` CLI for Markdown.
 
 ## Release
 `.github/workflows/release.yml` from the skill: tests, app tarball, template, SHA256SUMS, GitHub Release with wget, sha256sum and `pct create` lines. Suffixed tags are pre-releases. State in the release notes that it needs DMS API 1.1 or later.
 
 ## Testing
-pytest with the DMS mocked from `contracts/dms-openapi.json` **served over HTTPS by a test CA generated in the test run**, and Claude mocked, plus one opt-in live test for each. Test: revisions and restore, backlinks, rename redirects, combined search, DMS down, DMS certificate from an untrusted CA, DMS certificate for the wrong name, DMS root replaced (old root stored), http:// DMS URL refused, invalid token with no retry, local_only excluded from Ask and Draft, the spend cap, no API key, /backup missing, export and import round trip. In a chroot of the built image: run first boot, confirm no CA exists before it, and confirm `caddy validate` passes after it.
+pytest with the DMS mocked from `contracts/dms-openapi.json` **served over HTTPS by a test CA generated in the test run**, and Claude mocked, plus one opt-in live test for each. Test: revisions and restore, backlinks, rename redirects, combined search, DMS down, DMS certificate from an untrusted CA, DMS certificate for the wrong name, DMS root replaced (old root stored), http:// DMS URL refused, invalid token with no retry, local_only excluded from Ask and Draft, the spend cap, no API key, no backup export chosen, export and import round trip. In a chroot of the built image: run first boot, confirm no CA exists before it, and confirm `caddy validate` passes after it.
 
 ## Milestones (show me each before moving on)
 1. Pages, editor, revisions, links and backlinks, page search
 2. DMS client with certificate trust, settings page, document links, combined search
 3. Ask page and draft pages with the spend cap
 4. LXC template with Caddy HTTPS, first boot, backups, doctor, export
-5. Release workflow and docs (`pct create`, `pct set <ctid> -mp0 /mnt/pve/nas/docs/backups/wiki,mp=/backup` before first start, nesting, Tailscale tun, adding the Tailscale name to `TLS_NAMES`, trusting both roots on my devices, creating the read-only DMS token and adding it with the DMS URL and root certificate, adding the API key)
+5. Release workflow and docs (`pct create`, nesting, choosing the NFS export for backups, Tailscale tun, adding the Tailscale name to `TLS_NAMES`, trusting both roots on my devices, creating the read-only DMS token and adding it with the DMS URL and root certificate, adding the API key)
 
 ## Done means
-check-template.py passes, the release has its assets, and you state plainly what was tested and what wasn't, with a list of what I should check on the first real boot: the HTTPS page loads without a warning on a device that trusts the root (by name, by IP and by Tailscale name), the motd fingerprint matches the browser's, `/ca.crt` downloads over http, "test connection" to the DMS succeeds and shows a matching fingerprint, a `[[doc:…]]` link shows its thumbnail, and the first nightly backup lands in /backup.
+check-template.py passes, the release has its assets, and you state plainly what was tested and what wasn't, with a list of what I should check on the first real boot: the HTTPS page loads without a warning on a device that trusts the root (by name, by IP and by Tailscale name), the motd fingerprint matches the browser's, `/ca.crt` downloads over http, "test connection" to the DMS succeeds and shows a matching fingerprint, a `[[doc:…]]` link shows its thumbnail, and the first nightly backup lands on the NFS export.

@@ -74,8 +74,8 @@ grep -q 'https://wiki.example.ts.net' "$root/etc/caddy/Caddyfile" || fail "the a
 ! in_root wiki-tls add-name 'bad name;' >/dev/null 2>&1 || fail "wiki-tls accepted a bad name"
 ok "wiki-tls add-name adds a name and refuses a bad one"
 in_root wiki doctor >"$root/tmp/doctor.log" 2>&1 || true
-grep -q "does not exist, so no backups are being made" "$root/tmp/doctor.log" || { cat "$root/tmp/doctor.log"; fail "doctor did not warn about /backup"; }
-ok "wiki doctor warns that /backup is missing"
+grep -q "Backups are not set up, so none are being made" "$root/tmp/doctor.log" || { cat "$root/tmp/doctor.log"; fail "doctor did not say backups are not set up"; }
+ok "wiki doctor says backups are not set up"
 
 [ "$run" = "--no-run" ] && { echo "skipped starting the services (--no-run)"; exit 0; }
 

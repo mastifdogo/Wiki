@@ -239,12 +239,10 @@ a.doclink.unknown { color: var(--muted); text-decoration-style: dotted; }
 .keyrow input { flex: 1 1 14rem; min-width: 0; max-width: 28rem; }
 .keyrow input[type=number] { flex: 0 1 8rem; }
 
-/* Settings → Backups: the chosen place's fields only (no script needed). */
+/* Settings → Backups: the NFS export's fields. */
 .segmented label:has(input:checked) { background: var(--accent); color: var(--accent-text); }
 .backup-place .fields { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: 1rem; }
 .backup-place .fields label { min-width: 0; }
 .backup-place .fields label.wide { flex: 1 1 12rem; }
 .backup-place .fields input[type=number] { width: 7rem; }
 .backup-place .toolbar { margin-top: 1rem; }
-.backup-place:has(input[value=folder]:checked) .nfs-only,
-.backup-place:has(input[value=nfs]:checked) .folder-only { display: none; }

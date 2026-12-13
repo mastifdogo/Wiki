@@ -165,21 +165,15 @@ def cmd_doctor(args) -> int:
     line(None if over else True,
          f"recipe reading: {r['queue']} waiting to be read; spent ${r['spent']:.2f} of"
          f" ${r['cap']:.2f} this month" + (" (cap reached: imports wait until next month)" if over else ""))
-    if r["backup_problem"]:
+    if not r["backup_configured"]:
+        line(None, r["backup_problem"])          # a new wiki: a note, not a failure
+    elif r["backup_problem"]:
         line(False, r["backup_problem"])
     else:
         last = r["backup_last"]
         line(last.get("ok", None), f"backups go to {r['backup_dir']}; last: "
              + (f"{last['message']} ({last['at']})" if last else "none yet"))
-        if r["backup_mode"] == "nfs":
-            line(None, "the NFS export is checked by Test on Settings → Backups")
-        else:
-            mine = r["backup_owner"].split(":")[0] == str(r["uid"])
-            line(True if mine else None, f"{r['backup_dir']} is a mount owned by {r['backup_owner']}"
-                 + ("" if mine else f" (the wiki runs as {r['uid']}; it can write there all the same)"))
-            if r["free_backup"] is not None:
-                line(None if r["free_backup"] < 1e9 else True,
-                     f"free space for backups: {r['free_backup'] / 1e9:.1f} GB")
+        line(None, "the NFS export is checked by Test on Settings → Backups")
     if r["ca_fingerprint"]:
         line(True, "certificate authority SHA-256 fingerprint:")
         print("        " + r["ca_fingerprint"])

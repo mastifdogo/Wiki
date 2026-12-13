@@ -82,14 +82,8 @@ if [ ! -s "$PASSWORD_FILE" ]; then
 	fi
 fi
 
-# --- Backups go to /backup, a folder mounted from the host, or nowhere --------------
-if ! mountpoint -q /backup 2>/dev/null; then
-	log "NOTE: /backup is not mounted, so no backups will be made. The Settings page says so too."
-	log "      On the Proxmox host: pct set <ctid> -mp0 <a folder on the NAS>,mp=/backup"
-elif ! runuser -u "$APP" -- sh -c "touch /backup/.write-test && rm /backup/.write-test" 2>/dev/null; then
-	log "WARNING: /backup is not writable by the $APP user."
-	log "         On the Proxmox host: chown $((100000 + $(id -u "$APP"))):$((100000 + $(id -g "$APP"))) <the mounted folder>"
-fi
+# --- Backups: none until an NFS export is chosen on the web page --------------------
+log "NOTE: no backups are made until an NFS export is chosen on Settings → Backups."
 
 # Until wiki-motd has the certificate's fingerprint (a moment after Caddy starts).
 cat >/etc/issue <<ISSUE

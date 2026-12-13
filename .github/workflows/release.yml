@@ -275,9 +275,11 @@ jobs:
           Or **local → CT Templates → Download from URL** with \`$url\`, hash algorithm
           **SHA-256** and checksum \`$sum\`.
 
-          Create an unprivileged container from it with **nesting** on. To have backups,
-          mount a folder at \`/backup\` before the first start. Start it and open
-          \`https://<container-ip>/\`: the first visit asks you to choose the password.
+          Create an unprivileged container from it with **nesting** on. Start it and open
+          \`https://<container-ip>/\`. The first password is in a root-only file: on the
+          Proxmox host, \`pct exec <ctid> -- cat /root/wiki-admin-password\`; the first
+          sign-in asks you to choose your own. Choose the NFS export for backups on
+          **Settings → Backups**: until then none are made.
           The browser warns about the certificate until this wiki's root certificate
           (\`http://<container-ip>/ca.crt\`) is installed on the device; compare its
           fingerprint with the one on the container's console first.

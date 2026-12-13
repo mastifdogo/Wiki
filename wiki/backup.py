@@ -5,12 +5,12 @@ a manifest. The environment file, the DMS token, the API key and the
 certificate authority's key are outside the data directory and are never
 read here.
 
-Backups go to one of two places, chosen on the Settings page (table
-backup_place): the folder mounted at /backup (the default), or an NFS export
-the wiki writes to itself over NFSv4.2 (nfs_client.py, a port of Ledger's),
-so nothing has to be mounted on the Proxmox host. On the export each backup
-is a folder, wiki-YYYY-MM-DD_HH-MM-SS±ZZZZ, holding wiki-backup.tar.gz, the
-same archive as in the folder."""
+Backups go to one place: an NFS export chosen on the Settings page (table
+backup_place), which the wiki writes to itself over NFSv4.2 (nfs_client.py,
+a port of Ledger's), so nothing has to be mounted on the Proxmox host. Until
+one is chosen no backup is made, and the Settings page and `wiki doctor` say
+so. On the export each backup is a folder, wiki-YYYY-MM-DD_HH-MM-SS±ZZZZ,
+holding wiki-backup.tar.gz, the archive `wiki import` takes."""
 from __future__ import annotations
 
 import io
@@ -27,7 +27,6 @@ from . import __version__, nfs_client
 from .config import get_settings
 from .db import connect, now
 
-PREFIX = "wiki-backup-"
 NFS_PREFIX = "wiki"                 # the folders on an NFS export: wiki-2026-12-13_02-15-00+0000
 NFS_ARCHIVE = "wiki-backup.tar.gz"  # the one file in each of them
 
@@ -36,21 +35,10 @@ class BackupError(Exception):
     pass
 
 
-def backup_dir() -> Path:
-    return Path(os.environ.get("WIKI_BACKUP_DIR", "/backup"))
-
-
-def keep_count() -> int:
-    try:
-        return max(1, int(os.environ.get("WIKI_BACKUP_KEEP", "14")))
-    except ValueError:
-        return 14
-
-
 # ---------------------------------------------------------------- where backups go
 
 def place(con: sqlite3.Connection | None = None) -> dict:
-    """The saved choice: mode 'folder' or 'nfs', and the NFS export's details."""
+    """The NFS export backups go to. Empty server and export: not set up yet."""
     own = con is None
     con = con or connect()
     try:
@@ -61,22 +49,16 @@ def place(con: sqlite3.Connection | None = None) -> dict:
         if own:
             con.close()
     if not row:
-        return {"mode": "folder", "server": "", "export": "", "directory": "wiki",
+        return {"mode": "nfs", "server": "", "export": "", "directory": "wiki",
                 "uid": 990, "gid": 990, "keep_days": 30}
     return {k: row[k] for k in ("mode", "server", "export", "directory", "uid", "gid", "keep_days")}
 
 
 def check_place(form: dict) -> tuple[dict, dict[str, str]]:
-    """Tidies and checks the Settings form. Returns the place and {field: problem}.
-    With the folder chosen, the NFS fields are kept as typed but not checked."""
-    mode = "nfs" if form.get("mode") == "nfs" else "folder"
+    """Tidies and checks the Settings form. Returns the place and {field: problem}."""
     t, errors = nfs_client.check_target(form.get("server", ""), form.get("export", ""),
                                         form.get("directory", ""), form.get("uid", 990),
                                         form.get("gid", 990), form.get("keep_days", 30))
-    if mode == "folder":
-        return {"mode": "folder", "server": str(form.get("server", "")).strip(),
-                "export": str(form.get("export", "")).strip(), "directory": t.directory,
-                "uid": t.uid, "gid": t.gid, "keep_days": t.keep_days}, {}
     return {"mode": "nfs", "server": t.server, "export": t.export, "directory": t.directory,
             "uid": t.uid, "gid": t.gid, "keep_days": t.keep_days}, errors
 
@@ -98,32 +80,30 @@ def target(p: dict) -> nfs_client.Target:
                              int(p["gid"]), keep_days=int(p["keep_days"]))
 
 
-def where(p: dict | None = None) -> str:
-    """Where backups go, for a person: /backup or server:/export/folder."""
+NOT_SET_UP = ("Backups are not set up, so none are being made. Choose an NFS export"
+              " on Settings → Backups.")
+
+
+def configured(p: dict | None = None) -> bool:
+    """Whether an NFS export has been chosen at all."""
     p = p or place()
-    return nfs_client.label(target(p)) if p["mode"] == "nfs" else str(backup_dir())
+    return bool(p["server"] and p["export"])
+
+
+def where(p: dict | None = None) -> str:
+    """Where backups go, for a person: server:/export/folder, or 'nowhere yet'."""
+    p = p or place()
+    return nfs_client.label(target(p)) if configured(p) else "nowhere yet"
 
 
 def problem(p: dict | None = None) -> str:
     """Why a backup cannot be made right now, or ''. Shown on the Settings page."""
     p = p or place()
-    if p["mode"] == "nfs":
-        _, errors = check_place(p)
-        if errors:
-            return "The NFS export is not set up: " + "; ".join(f"{k} {v}" for k, v in errors.items()) + "."
-        return ""
-    d = backup_dir()
-    if not d.is_dir():
-        return (f"{d} does not exist, so no backups are being made. Mount a folder from"
-                " the Proxmox host (or your NAS) there; see the docs.")
-    if not os.environ.get("WIKI_BACKUP_ANY_DIR") and not os.path.ismount(d):
-        return (f"{d} is a plain folder on the container's own disk, not a mount, so no"
-                " backups are being made. A backup there would be lost with the container.")
-    if not os.access(d, os.W_OK):
-        uid = os.getuid()
-        return (f"{d} cannot be written by the wiki (user {uid}). On the Proxmox host:"
-                f" chown {100000 + uid}:{100000 + uid} on the mounted folder, or map the"
-                " user on the NAS.")
+    if not configured(p):
+        return NOT_SET_UP
+    _, errors = check_place(p)
+    if errors:
+        return "The NFS export is not set up: " + "; ".join(f"{k} {v}" for k, v in errors.items()) + "."
     return ""
 
 
@@ -181,16 +161,14 @@ def last() -> dict:
 
 
 def run() -> str:
-    """The nightly backup, to the chosen place. Returns where it went (a path
-    or server:/export/folder/name). Never writes anywhere else."""
+    """The nightly backup, to the NFS export. Returns where it went
+    (server:/export/folder/name). Never writes anywhere else."""
     p = place()
     why = problem(p)
     if why:
         _record(False, why)
         raise BackupError(why)
-    if p["mode"] == "nfs":
-        return _run_nfs(p)
-    return str(_run_folder())
+    return _run_nfs(p)
 
 
 def _run_nfs(p: dict) -> str:
@@ -209,9 +187,6 @@ def _run_nfs(p: dict) -> str:
 
 def test_place(p: dict) -> tuple[bool, str]:
     """The Settings page's Test button."""
-    if p["mode"] != "nfs":
-        why = problem(p)
-        return (not why, why or f"{backup_dir()} is mounted and the wiki can write to it.")
     ok, message, _free = nfs_client.test_target(target(p), app="The wiki")
     return ok, message
 
@@ -228,21 +203,6 @@ def fetch_nfs(p: dict, name: str, dest: Path) -> Path:
     if not archive.is_file():
         raise BackupError(f"{name} on the export holds no {NFS_ARCHIVE}.")
     return archive
-
-
-def _run_folder() -> Path:
-    d = backup_dir()
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    try:
-        path = write_archive(d / f"{PREFIX}{stamp}.tar.gz")
-        old = sorted(d.glob(PREFIX + "*.tar.gz"))[:-keep_count()]
-        for f in old:
-            f.unlink(missing_ok=True)
-    except (OSError, sqlite3.Error, BackupError) as e:
-        _record(False, f"The backup failed: {e}")
-        raise BackupError(f"The backup failed: {e}")
-    _record(True, f"Backed up to {path.name}.")
-    return path
 
 
 def restore(archive: Path, replace: bool = False) -> None:

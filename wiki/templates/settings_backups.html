@@ -10,26 +10,17 @@
 
 <div class="card">
   <h2>Now</h2>
-  <p>Backups go to <code>{{ where }}</code>.</p>
+  {% if configured %}<p>Backups go to <code>{{ where }}</code>.</p>{% endif %}
   {% if problem %}<div class="notice warn">{{ problem }}</div>
   {% elif last %}<p><span class="badge {{ 'ok' if last.ok else 'danger' }}">{{ 'Working' if last.ok else 'Failed' }}</span> {{ last.message }} <span class="muted small">{{ last.at[:16]|replace('T', ' ') }} UTC</span></p>
   {% else %}<p class="muted">None has been made yet.</p>{% endif %}
   <form method="post" action="/settings/backups/run"><button class="primary" title="Make a backup to the place above now"{% if problem %} disabled{% endif %}>Back up now</button></form>
 </div>
 
-<form method="post" action="/settings/backups" class="card backup-place">
-  <h2>Where backups go</h2>
+<form method="post" action="/settings/backups" class="card backup-place" id="export">
+  <h2>The NFS export</h2>
   {% if errors %}<div class="notice error" role="alert">Not saved: {% for k, v in errors.items() %}{{ {"server": "Server", "export": "Export path", "directory": "Folder in the export", "uid": "User id", "gid": "Group id", "keep_days": "Keep for"}.get(k, k) }} {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}.</div>{% endif %}
-  <div class="segmented" role="radiogroup" aria-label="Where the wiki puts its backups">
-    <label><input type="radio" name="mode" value="folder"{% if place.mode != "nfs" %} checked{% endif %}> Folder mounted into this container</label>
-    <label><input type="radio" name="mode" value="nfs"{% if place.mode == "nfs" %} checked{% endif %}> NFS export</label>
-  </div>
-
-  <div class="folder-only">
-    <p class="muted small">For a share mounted on the Proxmox host and bind-mounted into this container at <code>{{ folder }}</code> (ZFS snapshots and replication then cover the backups too). On the host: <code>pct set &lt;ctid&gt; -mp0 /mnt/pve/&lt;name&gt;/wiki,mp={{ folder }}</code>, and <code>chown {{ 100000 + st.uid }}:{{ 100000 + st.uid }}</code> on that folder. The newest 14 are kept.</p>
-  </div>
-
-  <div class="nfs-only">
+  <div>
     <div class="fields">
       <label class="wide">Server <input name="server" value="{{ place.server }}" placeholder="nas.local or 192.168.1.20" autocomplete="off"></label>
       <label class="wide">Export path <input name="export" value="{{ place.export }}" placeholder="/mnt/tank/backups" autocomplete="off"></label>
@@ -58,12 +49,12 @@
   </div>
 
   <div class="toolbar">
-    <button class="primary" name="action" value="save" title="Save where backups go">Save</button>
+    <button class="primary" name="action" value="save" title="Save the NFS export backups go to">Save</button>
     <button name="action" value="test" title="Try the place above without saving it: write a small file there and delete it">Test</button>
   </div>
 </form>
 
-{% if saved.mode == "nfs" %}
+{% if configured %}
 <div class="card" id="on-export">
   <h2>Backups on the export</h2>
   {% if listing is none and not list_error %}

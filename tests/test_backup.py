@@ -1,7 +1,6 @@
 """Backups, export and import."""
 import json
 import tarfile
-from pathlib import Path
 
 import pytest
 
@@ -9,54 +8,27 @@ from conftest import save
 from wiki import backup, cli
 
 
-@pytest.fixture()
-def bdir(tmp_path, monkeypatch):
-    d = tmp_path / "backup"
-    d.mkdir()
-    monkeypatch.setenv("WIKI_BACKUP_DIR", str(d))
-    monkeypatch.setenv("WIKI_BACKUP_ANY_DIR", "1")
-    return d
-
-
-def test_backup_missing_warns_and_writes_nowhere(client, con, tmp_path, monkeypatch):
-    monkeypatch.setenv("WIKI_BACKUP_DIR", str(tmp_path / "nope"))
+def test_not_set_up_says_so_and_writes_nowhere(client, con, tmp_path):
     assert cli.main(["backup"]) == 1
-    page = client.get("/settings").text
-    assert "does not exist, so no backups are being made" in page
-    assert not list(tmp_path.rglob("wiki-backup-*"))
+    assert "Backups are not set up, so none are being made" in client.get("/settings").text
+    page = client.get("/settings/backups").text
+    assert "Backups are not set up" in page and 'value="folder"' not in page
+    assert "Backups on the export" not in page
+    assert not list(tmp_path.rglob("wiki-backup*"))
 
 
-def test_backup_dir_that_is_not_a_mount_is_refused(client, con, tmp_path, monkeypatch):
-    d = tmp_path / "plain"
-    d.mkdir()
-    monkeypatch.setenv("WIKI_BACKUP_DIR", str(d))
-    with pytest.raises(backup.BackupError, match="not a mount"):
-        backup.run()
-    assert list(d.iterdir()) == []
-    assert "not a mount" in client.get("/settings").text
-
-
-def test_backup_holds_data_and_no_secrets(client, con, bdir, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-SECRETKEY")
-    monkeypatch.setenv("DOCWIKI_TOKEN", "dwk_SECRETTOKEN")
-    save(client, "Garden", "Tomatoes")
-    path = backup.run()
-    with tarfile.open(path) as tar:
-        names = tar.getnames()
-        blob = b"".join(tar.extractfile(m).read() for m in tar.getmembers() if m.isfile())
-    assert "wiki.db" in names and "MANIFEST.json" in names
-    assert not any("env" in n or n.endswith((".key", ".crt")) for n in names)
-    assert b"SECRETKEY" not in blob and b"SECRETTOKEN" not in blob and b"Tomatoes" in blob
-    assert "Working" in client.get("/settings").text
-
-
-def test_old_backups_are_pruned(client, con, bdir, monkeypatch):
-    monkeypatch.setenv("WIKI_BACKUP_KEEP", "2")
-    for n in range(4):
-        (bdir / f"wiki-backup-2026010{n}-000000.tar.gz").write_bytes(b"x")
-    new = backup.run()
-    left = sorted(p.name for p in bdir.iterdir())
-    assert left == ["wiki-backup-20260103-000000.tar.gz", Path(new).name]
+def test_a_folder_install_becomes_not_set_up(con):
+    """Migration 008: a wiki that backed up to /backup is "not set up" after
+    updating; NFS fields it had typed in but never used are not started on."""
+    from wiki import db
+    con.execute("INSERT OR REPLACE INTO backup_place (id, mode, server, export)"
+                " VALUES (1, 'folder', 'nas', '/mnt/x')")
+    con.execute("DELETE FROM schema_migrations WHERE name = '008_backup_nfs_only.sql'")
+    con.commit()
+    assert db.migrate(con) == ["008_backup_nfs_only.sql"]
+    p = backup.place(con)
+    assert p["mode"] == "nfs" and p["server"] == "" and p["export"] == ""
+    assert not backup.configured(p) and backup.problem(p) == backup.NOT_SET_UP
 
 
 def test_export_and_import_round_trip(client, con, tmp_path, monkeypatch):
@@ -99,16 +71,17 @@ def test_import_refuses_other_files(tmp_path, con):
     assert not (tmp_path.parent / "escape").exists()
 
 
-def test_doctor_reports(con, bdir, capsys, tmp_path, monkeypatch):
+def test_doctor_reports(con, capsys, tmp_path, monkeypatch):
     pem = ("-----BEGIN CERTIFICATE-----\nAAEC\n-----END CERTIFICATE-----\n")
     (tmp_path / "ca.crt").write_text(pem)
     monkeypatch.setenv("WIKI_CA_FILE", str(tmp_path / "ca.crt"))
     monkeypatch.setenv("TLS_NAMES", "wiki, wiki.lan 192.168.1.5")
-    assert cli.main(["doctor"]) == 0
+    assert cli.main(["doctor"]) == 0                  # no export yet: a note, not a failure
     out = capsys.readouterr().out
     assert "AE:4B:32:80" in out and "wiki, wiki.lan, 192.168.1.5" in out and "FAIL" not in out
     for words in ("media folder", "free space for data", "0 waiting to be read; spent $0.00 of $10.00",
-                  "is a mount owned by", "free space for backups"):
+                  "Backups are not set up"):
         assert words in out, words
-    monkeypatch.setenv("WIKI_BACKUP_DIR", str(tmp_path / "gone"))
-    assert cli.main(["doctor"]) == 1 and "FAIL" in capsys.readouterr().out
+    backup.save_place(con, {"mode": "nfs", "server": "nas", "export": "tank", "directory": "wiki",
+                            "uid": 990, "gid": 990, "keep_days": 30})
+    assert cli.main(["doctor"]) == 1 and "FAIL" in capsys.readouterr().out   # saved but invalid

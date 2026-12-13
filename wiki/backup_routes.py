@@ -1,6 +1,5 @@
-"""Settings → Backups: where backups go (the folder mounted at /backup, or an
-NFS export), Test, Back up now, and the backups on the export, which can be
-downloaded for `wiki import`. There is one user, so whoever is signed in is
+"""Settings → Backups: the NFS export backups go to, Test, Back up now, and the
+backups on the export, which can be downloaded for `wiki import`. There is one user, so whoever is signed in is
 the admin; NFS has no password, so only a signed-in user may change it."""
 from __future__ import annotations
 
@@ -37,7 +36,7 @@ def _page(request: Request, con: sqlite3.Connection, status: int = 200, *, place
     return page_html(request, "settings_backups.html", status, place=place or saved, saved=saved,
                      errors=errors or {}, notice=notice, test=test, listing=listing,
                      list_error=list_error, last=backup.last(), problem=backup.problem(saved),
-                     where=backup.where(saved), folder=str(backup.backup_dir()),
+                     where=backup.where(saved), configured=backup.configured(saved),
                      st=st.report(con))
 
 
@@ -45,7 +44,7 @@ def _page(request: Request, con: sqlite3.Connection, status: int = 200, *, place
 def backups_page(request: Request, show: str = "", con: sqlite3.Connection = Depends(get_db)):
     listing, list_error = None, ""
     saved = backup.place(con)
-    if show and saved["mode"] == "nfs" and not backup.problem(saved):
+    if show and not backup.problem(saved):
         try:
             listing = backup.list_nfs(saved)
         except nfs_client.NfsError as e:
@@ -55,12 +54,12 @@ def backups_page(request: Request, show: str = "", con: sqlite3.Connection = Dep
 
 
 @router.post("/settings/backups")
-def backups_save(request: Request, action: str = Form("save"), mode: str = Form("folder"),
+def backups_save(request: Request, action: str = Form("save"),
                  server: str = Form(""), export: str = Form(""), directory: str = Form(""),
                  uid: str = Form("990"), gid: str = Form("990"), keep_days: str = Form("30"),
                  con: sqlite3.Connection = Depends(get_db)):
     place, errors = backup.check_place({
-        "mode": mode, "server": server, "export": export, "directory": directory,
+        "server": server, "export": export, "directory": directory,
         "uid": _number(uid), "gid": _number(gid), "keep_days": _number(keep_days)})
     if errors:
         return _page(request, con, 422, place=place, errors=errors)
@@ -83,7 +82,7 @@ def backups_run(request: Request, con: sqlite3.Connection = Depends(get_db)):
 def backups_fetch(request: Request, name: str, con: sqlite3.Connection = Depends(get_db)):
     """One backup from the export, downloaded to the browser, for `wiki import`."""
     saved = backup.place(con)
-    if saved["mode"] != "nfs" or nfs_client.folder_time(name, [backup.NFS_PREFIX]) is None:
+    if not backup.configured(saved) or nfs_client.folder_time(name, [backup.NFS_PREFIX]) is None:
         return _page(request, con, 404, test=(False, "There is no such backup on the NFS export."))
     tmp = tempfile.mkdtemp(prefix="wiki-fetch-")
     try:

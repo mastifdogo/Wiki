@@ -339,9 +339,7 @@ def test_snippets_are_not_trusted():
 def test_backup_never_holds_the_connection(client, linked, tmp_path, monkeypatch):
     import tarfile
     from wiki import backup
-    monkeypatch.setenv("WIKI_BACKUP_DIR", str(tmp_path / "bk")); monkeypatch.setenv("WIKI_BACKUP_ANY_DIR", "1")
-    (tmp_path / "bk").mkdir()
-    out = backup.run()
+    out = backup.write_archive(tmp_path / "bk.tar.gz")       # what goes to the NFS export
     with tarfile.open(out) as tar:
         names = tar.getnames()
         blob = b"".join(tar.extractfile(m).read() for m in tar.getmembers() if m.isfile())

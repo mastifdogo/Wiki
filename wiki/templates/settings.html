@@ -57,7 +57,7 @@
   {% elif st.backup_last %}<p><span class="badge {{ 'ok' if st.backup_last.ok else 'danger' }}">{{ 'Working' if st.backup_last.ok else 'Failed' }}</span> {{ st.backup_last.message }} <span class="muted small">{{ st.backup_last.at[:16]|replace('T', ' ') }} UTC</span></p>
   {% else %}<p>Backups go to <code>{{ st.backup_dir }}</code> every night. None has been made yet.</p>{% endif %}
   <p><a class="button" href="/settings/backups">Backup settings</a></p>
-  <p class="muted small">Backups go to a folder mounted into this container or straight to an NFS export on your NAS. A backup holds the pages, recipes, photos and attachments. It never holds the DMS token, the API key or this wiki's certificate key.</p>
+  <p class="muted small">Backups go straight to an NFS export on your NAS, with nothing mounted on the Proxmox host. A backup holds the pages, recipes, photos and attachments. It never holds the DMS token, the API key or this wiki's certificate key.</p>
 </div>
 <div class="card">
   <h2>This wiki</h2>

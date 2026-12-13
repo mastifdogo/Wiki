@@ -1,7 +1,7 @@
 # /etc/systemd/system/wiki-backup.service: one backup of the database and
-# media to the place chosen on Settings → Backups: the folder mounted at
-# /backup, or an NFS export the wiki writes to itself. Fails, and says why on
-# the Settings page, when that place can't be used: it never writes anywhere else.
+# media to the NFS export chosen on Settings → Backups, which the wiki writes
+# to itself (nothing is mounted). Fails, and says why on the Settings page,
+# when none is chosen or it can't be used: it never writes anywhere else.
 [Unit]
 Description=Wiki backup
 Wants=network-online.target
@@ -17,7 +17,6 @@ Nice=10
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=/var/lib/wiki
-ReadWritePaths=-/backup
 ProtectHome=yes
 PrivateTmp=yes
 # An NFS export accepts only connections from a reserved port (see wiki.service).
