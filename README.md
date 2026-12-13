@@ -21,11 +21,24 @@ pct create <ctid> local:vztmpl/debian-13-wiki_amd64.tar.zst --hostname wiki --un
 
 **Nesting must be on**, or the services fail to start.
 
-### Backups to a NAS over NFS
+### Backups to a NAS
 
-The wiki backs up every night to `/backup` inside the container, and only
-there. The Proxmox host mounts the NAS share over NFS and passes one folder
-of it into the container. Do this before the first start.
+The wiki backs up every night to one of two places, chosen on
+**Settings → Backups** (the default is the first):
+
+- **A folder mounted into this container** at `/backup`, which the Proxmox
+  host mounts from the NAS (below). ZFS snapshots and replication on the NAS
+  then cover the backups too. The newest 14 are kept.
+- **An NFS export**: the wiki writes to the NAS over NFSv4.2 itself (TCP port
+  2049, from a reserved port, as the NAS expects), so nothing is mounted on
+  the host and no `chown` is needed. Fill in the server, the export path, a
+  folder inside it, the user and group ids to write as, and how many days to
+  keep; press **Test**, then **Save**. On the NAS: turn on NFSv4, limit the
+  export to the container's address, set a Mapall user that owns only that
+  dataset, and leave "Allow non-root mount" off. The same page lists the
+  backups on the export and downloads one for `wiki import`.
+
+For the mounted folder, before the first start:
 
 1. Add the NAS share to Proxmox (Datacenter → Storage → Add → NFS). It is
    then mounted on the host at `/mnt/pve/<storage name>`.
@@ -48,7 +61,7 @@ of it into the container. Do this before the first start.
    pct set <ctid> -mp0 /mnt/pve/nas/docs/backups/wiki,mp=/backup
    ```
 
-Without this the wiki still works; its Settings page and `wiki doctor` say
+Without either the wiki still works; its Settings page and `wiki doctor` say
 that no backups are being made. A backup holds the pages, recipes, photos
 and attachments. It never holds the DMS token, the API key or the
 certificate key.
@@ -64,8 +77,17 @@ wiki's root certificate. Open `https://<address>/`. The browser warns until
 the root certificate (`http://<address>/ca.crt`) is installed on that device;
 compare its fingerprint with the console's first. How to install it on
 Windows, macOS and Linux: [docs/certificate.md](docs/certificate.md); on a
-phone: [docs/phone.md](docs/phone.md). The first visit asks you to choose the
-password.
+phone: [docs/phone.md](docs/phone.md).
+
+Sign in with the password first boot generated, which only root can read. On
+the Proxmox host:
+
+```bash
+pct exec <ctid> -- cat /root/wiki-admin-password
+```
+
+The wiki then asks you to choose your own (4 characters or more), and the
+generated one stops working.
 
 A container made from the template installs the newest release by itself on
 its first start (it needs to reach github.com). Later updates: the **Updates**
@@ -129,10 +151,10 @@ and Android, and reaching the wiki through Tailscale: [docs/phone.md](docs/phone
 |---|---|
 | `wiki doctor` | checks the installation: data, backups, free space, certificate (fingerprint, names, expiry), DMS, recipe reading and this month's spend |
 | `wiki-tls add-name NAME` | adds a name or address the certificate covers (a Tailscale name, for example) |
-| `wiki reset-admin-password` | forgets the password; the web page then asks for a new one |
+| `wiki reset-admin-password` | makes a new generated password (printed, and in `/root/wiki-admin-password`); the next sign-in asks for your own |
 | `wiki connect` | links DMS: address, certificate fingerprint, token |
 | `wiki sync` | brings the list of DMS documents up to date now (a timer does this every five minutes) |
-| `wiki backup` | makes a backup to `/backup` now |
+| `wiki backup` | makes a backup now, to the place chosen on Settings → Backups |
 | `wiki export FILE` / `wiki import FILE` | everything in one file, and back (stop the wiki before importing) |
 
 Settings are in `/etc/wiki/wiki.env`; after a change, `systemctl restart wiki wiki-worker`.

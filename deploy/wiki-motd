@@ -22,7 +22,7 @@ first=$(sed -n 's/^TLS_NAMES=//p' "$ENV_FILE" | tail -n1 | tr ',' ' ' | awk '{ p
 cat >/etc/issue <<ISSUE
 Debian GNU/Linux \\n \\l
 
-  Wiki: open https://\\4/ in a web browser (the first visit asks for a password)
+  Wiki: open https://\\4/ in a web browser (first password: cat /root/wiki-admin-password)
   Its root certificate: http://\\4/ca.crt
   SHA-256 fingerprint:  $fp
 
@@ -32,7 +32,7 @@ cat >/etc/motd <<MOTD
 
   Wiki
   Web:          https://${first:-<this container's address>}/   (also: hostname -I)
-  First visit:  the page asks you to choose the password
+  First login:  the password in /root/wiki-admin-password; the wiki then asks for your own
   Certificate:  http://${first:-<address>}/ca.crt   install it on each device, after comparing:
                 $fp
   Names:        wiki-tls names          add one: wiki-tls add-name NAME
@@ -41,6 +41,6 @@ cat >/etc/motd <<MOTD
   Recipe photos: add the Claude API key on the Settings page in the browser
   Settings:     /etc/wiki/wiki.env      then: systemctl restart wiki wiki-worker
   Logs:         journalctl -u wiki -u wiki-worker -u caddy -f
-  Forgot the password:  wiki reset-admin-password
+  Forgot the password:  wiki reset-admin-password   (prints a new one; on the host: pct exec <ctid> -- wiki reset-admin-password)
 
 MOTD

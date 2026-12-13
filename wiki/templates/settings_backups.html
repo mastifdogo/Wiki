@@ -1,0 +1,87 @@
+{% set section = "settings" %}
+{% extends "base.html" %}
+{% block title %}Backups · Settings{% endblock %}
+{% block main %}
+<p><a href="/settings">‹ Settings</a></p>
+<h1>Backups</h1>
+<p class="muted">Every night the wiki backs up its pages, recipes, photos and attachments. A backup never holds the DMS token, the API key or this wiki's certificate key.</p>
+{% if notice %}<div class="notice ok">{{ notice }}</div>{% endif %}
+{% if test %}<div class="notice {{ 'ok' if test[0] else 'error' }}" role="status">{{ test[1] }}</div>{% endif %}
+
+<div class="card">
+  <h2>Now</h2>
+  <p>Backups go to <code>{{ where }}</code>.</p>
+  {% if problem %}<div class="notice warn">{{ problem }}</div>
+  {% elif last %}<p><span class="badge {{ 'ok' if last.ok else 'danger' }}">{{ 'Working' if last.ok else 'Failed' }}</span> {{ last.message }} <span class="muted small">{{ last.at[:16]|replace('T', ' ') }} UTC</span></p>
+  {% else %}<p class="muted">None has been made yet.</p>{% endif %}
+  <form method="post" action="/settings/backups/run"><button class="primary" title="Make a backup to the place above now"{% if problem %} disabled{% endif %}>Back up now</button></form>
+</div>
+
+<form method="post" action="/settings/backups" class="card backup-place">
+  <h2>Where backups go</h2>
+  {% if errors %}<div class="notice error" role="alert">Not saved: {% for k, v in errors.items() %}{{ {"server": "Server", "export": "Export path", "directory": "Folder in the export", "uid": "User id", "gid": "Group id", "keep_days": "Keep for"}.get(k, k) }} {{ v }}{% if not loop.last %}; {% endif %}{% endfor %}.</div>{% endif %}
+  <div class="segmented" role="radiogroup" aria-label="Where the wiki puts its backups">
+    <label><input type="radio" name="mode" value="folder"{% if place.mode != "nfs" %} checked{% endif %}> Folder mounted into this container</label>
+    <label><input type="radio" name="mode" value="nfs"{% if place.mode == "nfs" %} checked{% endif %}> NFS export</label>
+  </div>
+
+  <div class="folder-only">
+    <p class="muted small">For a share mounted on the Proxmox host and bind-mounted into this container at <code>{{ folder }}</code> (ZFS snapshots and replication then cover the backups too). On the host: <code>pct set &lt;ctid&gt; -mp0 /mnt/pve/&lt;name&gt;/wiki,mp={{ folder }}</code>, and <code>chown {{ 100000 + st.uid }}:{{ 100000 + st.uid }}</code> on that folder. The newest 14 are kept.</p>
+  </div>
+
+  <div class="nfs-only">
+    <div class="fields">
+      <label class="wide">Server <input name="server" value="{{ place.server }}" placeholder="nas.local or 192.168.1.20" autocomplete="off"></label>
+      <label class="wide">Export path <input name="export" value="{{ place.export }}" placeholder="/mnt/tank/backups" autocomplete="off"></label>
+      <label class="wide">Folder in the export <input name="directory" value="{{ place.directory }}" placeholder="wiki" autocomplete="off"></label>
+    </div>
+    <div class="fields">
+      <label>User id <input type="number" name="uid" min="0" value="{{ place.uid }}"></label>
+      <label>Group id <input type="number" name="gid" min="0" value="{{ place.gid }}"></label>
+      <label>Keep for (days) <input type="number" name="keep_days" min="1" max="3650" value="{{ place.keep_days }}"></label>
+    </div>
+    <p class="muted small">
+      Shown as <code>{{ place.server or 'server' }}:{{ place.export or '/export' }}{{ '/' + place.directory if place.directory else '' }}</code>.
+      The wiki connects over NFSv4.2 itself (TCP port 2049), so nothing is mounted and it works in unprivileged containers. NFS has no password: the files are written as the user and group ids above.
+    </p>
+    <details>
+      <summary class="small">Setting up the export (TrueNAS and others)</summary>
+      <ol class="small">
+        <li>Turn on NFSv4 for the NFS service (TrueNAS: <strong>System → Services → NFS</strong>, enable NFSv4). The wiki needs NFS 4.2.</li>
+        <li>Limit the export to this container's IP address (TrueNAS: <strong>Hosts</strong> or <strong>Networks</strong>).</li>
+        <li>Set <strong>Mapall User/Group</strong> to a NAS user of its own that owns only this dataset, so the files belong to it whatever ids are sent; or put that user's ids above.</li>
+        <li>Leave <strong>Allow non-root mount</strong> off: the wiki connects from a reserved port, as the NAS expects. (If <strong>Test</strong> says it used an ordinary port, its systemd units are out of date.)</li>
+        <li>Add a periodic ZFS snapshot task on the dataset, so a backup deleted over NFS can still be got back.</li>
+        <li>Press <strong>Test</strong> below.</li>
+      </ol>
+    </details>
+  </div>
+
+  <div class="toolbar">
+    <button class="primary" name="action" value="save" title="Save where backups go">Save</button>
+    <button name="action" value="test" title="Try the place above without saving it: write a small file there and delete it">Test</button>
+  </div>
+</form>
+
+{% if saved.mode == "nfs" %}
+<div class="card" id="on-export">
+  <h2>Backups on the export</h2>
+  {% if listing is none and not list_error %}
+  <p><a class="button" href="/settings/backups?show=1#on-export" title="Ask the NAS which backups it holds">Show the backups</a></p>
+  {% elif list_error %}<div class="notice error" role="alert">{{ list_error }}</div>
+  {% elif not listing %}<p class="empty">There are no backups on the export yet.</p>
+  {% else %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Backup</th><th class="num">Size</th><th></th></tr></thead>
+    <tbody>
+    {% for b in listing %}
+      <tr><td class="mono">{{ b.name }}</td><td class="num">{{ b.size_bytes|filesizeformat }}</td>
+        <td><a class="button" href="/settings/backups/nfs/{{ b.name }}" title="Download this backup to restore it with wiki import">Download</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% endif %}
+  <p class="muted small">To restore one: download it, copy it into the container (<code>pct push &lt;ctid&gt; &lt;file&gt; /root/&lt;file&gt;</code> on the host), then inside: <code>systemctl stop wiki wiki-worker &amp;&amp; wiki import --replace /root/&lt;file&gt; &amp;&amp; systemctl start wiki wiki-worker</code>.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -84,7 +84,6 @@ command -v mmdebstrap >/dev/null || die "mmdebstrap not found: apt install mmdeb
 command -v zstd >/dev/null || die "zstd not found: apt install zstd"
 [ -f "$RELEASE" ] || die "--release FILE is required"
 case "$SUITE" in
-bookworm) OS_VERSION=12 ;;
 trixie) OS_VERSION=13 ;;
 *) die "unsupported --suite $SUITE (add its version number here once it has been tested)" ;;
 esac
@@ -178,6 +177,7 @@ if grep -Eq '^(ANTHROPIC_API_KEY|DOCWIKI_TOKEN|DOCWIKI_URL)=.+' "\$root/usr/loca
 [ -z "\$(ls -A "\$root/etc/$APP/keys" 2>/dev/null)" ] || { echo "the image has a saved API key" >&2; exit 1; }
 [ ! -e "\$root/etc/$APP/provisioned" ] || { echo "the image is marked as provisioned" >&2; exit 1; }
 [ ! -e "\$root/var/lib/$APP/wiki.db" ] || { echo "the image has a database" >&2; exit 1; }
+[ ! -e "\$root/root/$APP-admin-password" ] || { echo "the image has a first password" >&2; exit 1; }
 [ "\$(in_root id -u $APP)" = "$APP_USER_UID" ] || { echo "the $APP user does not have UID $APP_USER_UID" >&2; exit 1; }
 in_root systemctl enable ${UNITS[*]} >/dev/null 2>&1
 

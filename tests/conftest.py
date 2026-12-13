@@ -12,6 +12,7 @@ def con(tmp_path, monkeypatch):
     # DMS: nothing connected, and its folder inside the test's own.
     monkeypatch.setenv("WIKI_DOCWIKI_DIR", str(tmp_path / "docwiki-connection"))
     monkeypatch.setenv("WIKI_KEYS_DIR", str(tmp_path / "keys"))
+    monkeypatch.setenv("WIKI_ADMIN_PASSWORD_FILE", str(tmp_path / "admin-password"))
     for name in ("DOCWIKI_URL", "DOCWIKI_TOKEN", "DOCWIKI_CA"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1,127.0.0.2")   # the fake DMS is on this machine

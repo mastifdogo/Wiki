@@ -20,6 +20,8 @@ def cmd_migrate(args) -> int:
 def cmd_set_password(args) -> int:
     con = connect()
     migrate(con)
+    if args.if_unset and auth.has_password(con):
+        return 0        # first boot run again: keep the password there is
     if args.generate:
         password = auth.generate_password()
     else:
@@ -57,13 +59,33 @@ def _as_service_user() -> None:
     os.environ["HOME"] = user.pw_dir
 
 
+def admin_password_file() -> str:
+    return os.environ.get("WIKI_ADMIN_PASSWORD_FILE", "/root/wiki-admin-password")
+
+
 def cmd_reset_admin_password(args) -> int:
+    """A new generated password, which must be changed at the next sign-in.
+    Run as root (pct exec <ctid> -- wiki reset-admin-password), it also goes
+    into the root-only file first boot wrote, so it can be read again."""
+    password = auth.generate_password()
+    if os.geteuid() == 0:
+        try:
+            fd = os.open(admin_password_file(), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(password + "\n")
+            os.chmod(admin_password_file(), 0o600)
+        except OSError:
+            pass
     _as_service_user()
     con = connect()
     migrate(con)
-    auth.clear_password(con)
-    print("The password is removed and every device is signed out.")
-    print("Open the wiki in a browser now and choose a new password.")
+    auth.set_password(con, password, must_change=True)
+    con.execute("DELETE FROM sessions")
+    con.commit()
+    print("Every device is signed out. Sign in with this password; the wiki then asks you to choose your own:")
+    print()
+    print("    " + password)
+    print()
     return 0
 
 
@@ -149,12 +171,15 @@ def cmd_doctor(args) -> int:
         last = r["backup_last"]
         line(last.get("ok", None), f"backups go to {r['backup_dir']}; last: "
              + (f"{last['message']} ({last['at']})" if last else "none yet"))
-        mine = r["backup_owner"].split(":")[0] == str(r["uid"])
-        line(True if mine else None, f"{r['backup_dir']} is a mount owned by {r['backup_owner']}"
-             + ("" if mine else f" (the wiki runs as {r['uid']}; it can write there all the same)"))
-        if r["free_backup"] is not None:
-            line(None if r["free_backup"] < 1e9 else True,
-                 f"free space for backups: {r['free_backup'] / 1e9:.1f} GB")
+        if r["backup_mode"] == "nfs":
+            line(None, "the NFS export is checked by Test on Settings → Backups")
+        else:
+            mine = r["backup_owner"].split(":")[0] == str(r["uid"])
+            line(True if mine else None, f"{r['backup_dir']} is a mount owned by {r['backup_owner']}"
+                 + ("" if mine else f" (the wiki runs as {r['uid']}; it can write there all the same)"))
+            if r["free_backup"] is not None:
+                line(None if r["free_backup"] < 1e9 else True,
+                     f"free space for backups: {r['free_backup'] / 1e9:.1f} GB")
     if r["ca_fingerprint"]:
         line(True, "certificate authority SHA-256 fingerprint:")
         print("        " + r["ca_fingerprint"])
@@ -299,13 +324,15 @@ def main(argv: list[str] | None = None) -> int:
                    help="make a random one, print it, and force a change at first login")
     p.add_argument("--must-change", action="store_true",
                    help="force a change at the next login")
+    p.add_argument("--if-unset", action="store_true",
+                   help="do nothing when a password is already set (first boot)")
     p.set_defaults(fn=cmd_set_password)
 
     sub.add_parser("reset-admin-password",
-                   help="forget the password; the web page then asks for a new one"
+                   help="make a new generated password (printed, and in /root/wiki-admin-password); the next sign-in asks for your own"
                    ).set_defaults(fn=cmd_reset_admin_password)
 
-    sub.add_parser("backup", help="back up the database and media to /backup"
+    sub.add_parser("backup", help="back up the database and media to the place chosen on Settings → Backups"
                    ).set_defaults(fn=cmd_backup)
     p = sub.add_parser("export", help="write everything to one file")
     p.add_argument("file")

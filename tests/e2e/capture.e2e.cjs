@@ -31,6 +31,8 @@ const step = (name) => console.log("ok  " + name);
   const big = path.join(dir, "big.jpg"), small = path.join(dir, "small.jpg");
   execFileSync(py, [helper, "photo", big, "4000", "3000"], { env });
   execFileSync(py, [helper, "photo", small, "900", "1200"], { env });
+  // What first boot does: a generated password, to be changed at the first sign-in.
+  const first = execFileSync(py, ["-m", "wiki.cli", "set-password", "--generate", "--if-unset"], { env }).toString().trim();
   await start();
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
@@ -39,12 +41,16 @@ const step = (name) => console.log("ok  " + name);
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("dialog", (d) => d.accept());
   try {
-    // A new wiki: choose the password, then the app.
+    // A new wiki: sign in with first boot's password, choose your own, then the app.
     await page.goto(URL_ + "/capture");
-    await page.waitForURL(/\/setup/);
-    await page.fill("input[name=password]", "a long test password");
-    await page.fill("input[name=confirm]", "a long test password");
+    await page.waitForURL(/\/login/);
+    await page.fill("input[name=password]", first);
     await page.check("input[name=trusted]");
+    await page.click("button.primary");
+    await page.waitForURL(/\/account\/password/);
+    await page.fill("input[name=current]", first);
+    await page.fill("input[name=new]", "a long test password");
+    await page.fill("input[name=again]", "a long test password");
     await page.click("button.primary");
     await page.goto(URL_ + "/capture");
     await page.evaluate(() => navigator.serviceWorker.ready);

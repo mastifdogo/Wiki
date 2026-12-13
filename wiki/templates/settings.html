@@ -6,7 +6,7 @@
 <div class="card">
   <h2>Sign-in</h2>
   <p><a class="button" href="/account/password">Change password</a></p>
-  <p class="muted small">Forgot it? On the Proxmox host: <code>pct exec &lt;ctid&gt; -- wiki reset-admin-password</code>, then open the wiki and choose a new one.</p>
+  <p class="muted small">Forgot it? On the Proxmox host: <code>pct exec &lt;ctid&gt; -- wiki reset-admin-password</code> prints a new password; sign in with it and choose your own.</p>
 </div>
 <div class="card">
   <div class="small muted" id="theme-label">Theme</div>
@@ -56,7 +56,8 @@
   {% if st.backup_problem %}<div class="notice warn">{{ st.backup_problem }}</div>
   {% elif st.backup_last %}<p><span class="badge {{ 'ok' if st.backup_last.ok else 'danger' }}">{{ 'Working' if st.backup_last.ok else 'Failed' }}</span> {{ st.backup_last.message }} <span class="muted small">{{ st.backup_last.at[:16]|replace('T', ' ') }} UTC</span></p>
   {% else %}<p>Backups go to <code>{{ st.backup_dir }}</code> every night. None has been made yet.</p>{% endif %}
-  <p class="muted small">A backup holds the pages, recipes, photos and attachments. It never holds the DMS token, the API key or this wiki's certificate key.</p>
+  <p><a class="button" href="/settings/backups">Backup settings</a></p>
+  <p class="muted small">Backups go to a folder mounted into this container or straight to an NFS export on your NAS. A backup holds the pages, recipes, photos and attachments. It never holds the DMS token, the API key or this wiki's certificate key.</p>
 </div>
 <div class="card">
   <h2>This wiki</h2>

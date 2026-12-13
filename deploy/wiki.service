@@ -27,6 +27,11 @@ ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
+# Backups to an NFS export (Settings → Backups): NAS servers accept NFS only
+# from a reserved port (below 1024), as the kernel's own client uses. This lets
+# the wiki connect from one, and is the only capability it has.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 
 [Install]
 WantedBy=multi-user.target

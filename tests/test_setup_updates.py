@@ -11,6 +11,7 @@ from conftest import ORIGIN, PASSWORD
 def fresh(tmp_path, monkeypatch):
     """A new container: database made, no password yet."""
     monkeypatch.setenv("WIKI_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("WIKI_ADMIN_PASSWORD_FILE", str(tmp_path / "admin-password"))
     from wiki import db
     from wiki.main import create_app
     c = db.connect()
@@ -21,40 +22,55 @@ def fresh(tmp_path, monkeypatch):
     c.close()
 
 
-def test_first_visit_asks_for_a_password_then_never_again(fresh):
+def test_without_a_password_nobody_can_choose_one(fresh):
+    """A wiki with no password says how to get the generated one; the first
+    visitor can't take the account by choosing it (pitfall 15)."""
     client, con = fresh
     for path in ("/", "/pages", "/recipes/import", "/login"):
         assert client.get(path).headers["location"] == "/setup"
     assert client.post("/save", data={"title": "x"}).status_code == 303   # nothing works yet
-    assert "Welcome to your wiki" in client.get("/setup").text
-    r = client.post("/setup", data={"password": "abc", "confirm": "abc"})
-    assert r.status_code == 400 and "at least 4" in r.text
-    r = client.post("/setup", data={"password": PASSWORD, "confirm": PASSWORD + "x"})
-    assert r.status_code == 400 and "not the same" in r.text
+    page = client.get("/setup").text
+    assert "wiki reset-admin-password" in page and "<form" not in page
     r = client.post("/setup", data={"password": PASSWORD, "confirm": PASSWORD})
-    assert r.status_code == 303 and "wiki_session" in r.headers["set-cookie"]
-    assert "Secure" in r.headers["set-cookie"] and "HttpOnly" in r.headers["set-cookie"]
+    assert r.status_code == 405
+    from wiki import auth
+    assert not auth.has_password(con)
+
+
+def test_first_boot_password_must_be_changed_at_first_sign_in(fresh, tmp_path, monkeypatch):
+    from wiki import auth, cli
+    client, con = fresh
+    import contextlib
+    import io
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        assert cli.main(["set-password", "--generate", "--if-unset"]) == 0
+    first = out.getvalue().strip()
+    assert len(first) >= 16 and auth.must_change(con)
+    with contextlib.redirect_stdout(io.StringIO()) as again:      # first boot run twice keeps it
+        assert cli.main(["set-password", "--generate", "--if-unset"]) == 0
+    assert again.getvalue() == ""
+    assert client.post("/login", data={"password": first}).status_code == 303
+    assert client.get("/pages").headers["location"] == "/account/password"
+    r = client.post("/account/password", data={"current": first, "new": "abc", "again": "abc"})
+    assert r.status_code == 400 and "at least 4" in r.text
+    r = client.post("/account/password", data={"current": first, "new": "1234", "again": "1234"})
+    assert r.status_code == 303 and not auth.must_change(con)
     assert client.get("/pages").status_code == 200
-    # a second setup is refused, signed in or not
-    client.cookies.clear()
-    r = client.post("/setup", data={"password": "another password", "confirm": "another password"})
-    assert r.headers["location"] == "/login"
-    assert client.post("/login", data={"password": "another password"}).status_code == 401
-    assert client.post("/login", data={"password": PASSWORD}).status_code == 303
 
 
-def test_setup_needs_same_origin(fresh):
-    client, _ = fresh
-    r = client.post("/setup", data={"password": PASSWORD, "confirm": PASSWORD},
-                    headers={"origin": "https://evil.example"})
-    assert r.status_code == 403
-
-
-def test_reset_admin_password_brings_back_the_first_visit(client, con):
-    from wiki import cli
+def test_reset_admin_password_makes_a_new_one_to_change(client, con, tmp_path, capsys):
+    from wiki import auth, cli
     assert cli.main(["reset-admin-password"]) == 0
-    assert client.get("/pages").headers["location"] == "/setup"      # signed out as well
+    printed = capsys.readouterr().out.split()[-1]
+    assert client.get("/pages").headers["location"].startswith("/login")   # signed out
     assert client.post("/login", data={"password": PASSWORD}).status_code == 401
+    assert auth.must_change(con)
+    import os
+    if os.geteuid() == 0:
+        f = tmp_path / "admin-password"
+        assert f.read_text().strip() == printed and (f.stat().st_mode & 0o777) == 0o600
+    assert client.post("/login", data={"password": printed}).status_code == 303
 
 
 def test_settings_page(client, monkeypatch):

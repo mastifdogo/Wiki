@@ -132,6 +132,7 @@ def main():
                    ("etc/wiki/docwiki-ca.crt", "DMS's root certificate is saved by `wiki connect`"),
                    ("etc/wiki/wiki-ca.crt", "this is a copy of a certificate authority's root"),
                    ("etc/wiki/provisioned", "first boot would be skipped"),
+                   ("root/wiki-admin-password", "every container would have the same first password"),
                    ("var/lib/wiki/wiki.db", "every container would start with the same data and sessions")):
         if has(n):
             problems.append(f"{n} is in the image: {why}.")

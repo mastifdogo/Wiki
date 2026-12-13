@@ -6,7 +6,8 @@
 #   - the names its certificate covers (TLS_NAMES) and Caddy's configuration,
 #     so that Caddy creates this container's own certificate authority when it
 #     starts. The template holds no certificate authority at all.
-# There is no first password: the first visit to the web page asks for one.
+#   - the first password, generated into the root-only /root/wiki-admin-password;
+#     the first sign-in asks for the admin's own (4 characters or more)
 # Safe to run again: it stops at once if the state file exists, and each step
 # checks before it acts. Works without systemd, so it can be tried in a chroot.
 set -eu
@@ -69,6 +70,18 @@ if ! runuser -u "$APP" -- sh -c "touch $DATA_DIR/.write-test && rm $DATA_DIR/.wr
 fi
 runuser -u "$APP" -- env WIKI_DATA_DIR="$DATA_DIR" /usr/local/bin/wiki migrate >/dev/null
 
+# --- The first password: generated, read from a root-only file, changed at once ------
+# Never chosen by whoever reaches the page first (pitfall 15).
+PASSWORD_FILE=/root/$APP-admin-password
+if [ ! -s "$PASSWORD_FILE" ]; then
+	password=$(runuser -u "$APP" -- env WIKI_DATA_DIR="$DATA_DIR" /usr/local/bin/wiki set-password --generate --if-unset)
+	if [ -n "$password" ]; then
+		log "the first password is in $PASSWORD_FILE"
+		(umask 077 && printf '%s\n' "$password" >"$PASSWORD_FILE")
+		chmod 0600 "$PASSWORD_FILE"
+	fi
+fi
+
 # --- Backups go to /backup, a folder mounted from the host, or nowhere --------------
 if ! mountpoint -q /backup 2>/dev/null; then
 	log "NOTE: /backup is not mounted, so no backups will be made. The Settings page says so too."
@@ -82,7 +95,7 @@ fi
 cat >/etc/issue <<ISSUE
 Debian GNU/Linux \\n \\l
 
-  Wiki: open https://\\4/ in a web browser (the first visit asks for a password)
+  Wiki: open https://\\4/ in a web browser (first password: cat /root/wiki-admin-password)
 
 ISSUE
 

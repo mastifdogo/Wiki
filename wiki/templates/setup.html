@@ -4,14 +4,10 @@
 <div class="single">
   <div class="card">
     <h1>Welcome to your wiki</h1>
-    <p class="muted">Choose the password you will sign in with. There is one user, so there is no user name.</p>
-    {% if error %}<div class="notice error" role="alert">{{ error }}</div>{% endif %}
-    <form method="post" action="/setup">
-      <label>Password (at least {{ min_len }} characters) <input type="password" name="password" autocomplete="new-password" minlength="{{ min_len }}" required autofocus></label>
-      <label>Password again <input type="password" name="confirm" autocomplete="new-password" minlength="{{ min_len }}" required></label>
-      <label class="inline"><input type="checkbox" name="trusted" value="1"> This is my own device: keep me signed in for 180 days</label>
-      <button class="primary" type="submit" title="Save this password and sign in">Save and sign in</button>
-    </form>
+    <p>This wiki has no password yet. Make one on the Proxmox host:</p>
+    <p><code>pct exec &lt;ctid&gt; -- wiki reset-admin-password</code></p>
+    <p class="muted">It prints a password. Sign in with it and the wiki asks you to choose your own (4 characters or more). In a new container first boot has already made one: <code>pct exec &lt;ctid&gt; -- cat /root/wiki-admin-password</code></p>
+    <p><a class="button primary" href="/login">Sign in</a></p>
   </div>
 </div>
 {% endblock %}

@@ -1,6 +1,7 @@
 """Backups, export and import."""
 import json
 import tarfile
+from pathlib import Path
 
 import pytest
 
@@ -55,7 +56,7 @@ def test_old_backups_are_pruned(client, con, bdir, monkeypatch):
         (bdir / f"wiki-backup-2026010{n}-000000.tar.gz").write_bytes(b"x")
     new = backup.run()
     left = sorted(p.name for p in bdir.iterdir())
-    assert left == ["wiki-backup-20260103-000000.tar.gz", new.name]
+    assert left == ["wiki-backup-20260103-000000.tar.gz", Path(new).name]
 
 
 def test_export_and_import_round_trip(client, con, tmp_path, monkeypatch):

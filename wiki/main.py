@@ -18,6 +18,7 @@ from .recipes import store as recipe_store
 from .docwiki.routes import router as docwiki_router
 from .extract.routes import router as import_router
 from .recipes.routes import router as recipes_router
+from .backup_routes import router as backup_router
 from .web import HERE, page_html
 
 
@@ -45,7 +46,7 @@ def create_app() -> FastAPI:
                 fresh = not ok and not auth.has_password(con)
             finally:
                 con.close()
-            if fresh:       # a new container: the first visitor chooses the password
+            if fresh:       # no password yet: the page says how to get the generated one
                 return RedirectResponse("/setup", 303)
             if not ok:
                 accept = request.headers.get("accept", "")
@@ -68,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(import_router)
     app.include_router(docwiki_router)
     app.include_router(recipes_router)
+    app.include_router(backup_router)
     return app
 
 
@@ -148,26 +150,12 @@ def _signed_in(con: sqlite3.Connection, request: Request, trusted: bool, target:
 
 @router.get("/setup")
 def setup_form(request: Request, con: sqlite3.Connection = Depends(get_db)):
+    """No password yet. First boot makes one (pitfall 15): until it has, the
+    page says how to get one. Nobody can choose it from here, or whoever
+    reached the wiki first could take it."""
     if auth.has_password(con):
         return RedirectResponse("/login", 303)
-    return page_html(request, "setup.html", error="", min_len=auth.MIN_PASSWORD)
-
-
-@router.post("/setup")
-def setup(request: Request, password: str = Form(""), confirm: str = Form(""),
-          trusted: str = Form(""), con: sqlite3.Connection = Depends(get_db)):
-    """Only while no password exists. Refused for ever after."""
-    if auth.has_password(con):
-        return RedirectResponse("/login", 303)
-    error = ""
-    if len(password) < auth.MIN_PASSWORD:
-        error = f"Choose a password of at least {auth.MIN_PASSWORD} characters."
-    elif password != confirm:
-        error = "The two passwords are not the same."
-    if error:
-        return page_html(request, "setup.html", 400, error=error, min_len=auth.MIN_PASSWORD)
-    auth.set_password(con, password, must_change=False)
-    return _signed_in(con, request, trusted == "1", "/")
+    return page_html(request, "setup.html")
 
 
 @router.get("/login")

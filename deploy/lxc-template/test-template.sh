@@ -42,6 +42,7 @@ PKI=var/lib/caddy/.local/share/caddy/pki
 [ ! -e "$root/etc/wiki/provisioned" ] || fail "the image is marked provisioned"
 ! ls "$root"/etc/ssh/ssh_host_* >/dev/null 2>&1 || fail "the image has SSH host keys"
 [ ! -s "$root/etc/machine-id" ] || fail "the image has a machine-id"
+[ ! -e "$root/root/wiki-admin-password" ] || fail "the image has a first password"
 ok "nothing unique in the image: no certificate authority, settings, host keys or machine-id"
 
 # --- First boot, twice -------------------------------------------------------------------
@@ -58,6 +59,9 @@ ls "$root"/etc/ssh/ssh_host_*_key >/dev/null 2>&1 || fail "no SSH host keys were
 [ -e "$root/var/lib/wiki/update-config/run-now" ] || fail "first boot did not ask for an update"
 [ -s "$root/var/lib/wiki/wiki.db" ] || fail "no database was made"
 [ "$(in_root stat -c '%U' /var/lib/wiki/wiki.db)" = wiki ] || fail "the database is not the wiki user's"
+[ "$(in_root stat -c '%a %U' /root/wiki-admin-password)" = "600 root" ] || fail "no root-only first password in /root/wiki-admin-password"
+first_password=$(cat "$root/root/wiki-admin-password")
+[ "${#first_password}" -ge 16 ] || fail "the first password is too short to be a generated one"
 [ ! -e "$root/$PKI" ] || fail "first boot itself created a certificate authority (Caddy must, when it starts)"
 in_root /usr/local/sbin/wiki-firstboot | grep -q "already provisioned" || fail "a second run did not stop at once"
 ok "first boot: settings 0640 root:wiki, names $(sed -n 's/^TLS_NAMES=//p' "$root/etc/wiki/wiki.env"), host keys, database, update asked for"
@@ -91,10 +95,11 @@ until c -f --cacert "$ca" -o /dev/null https://$H.lan/healthz 2>/dev/null || [ $
 [ "$(c --cacert "$ca" https://$H.lan/healthz)" = ok ] || { tail -n 5 "$root/tmp/caddy.log" "$root/tmp/wiki.log"; fail "the wiki does not answer over HTTPS"; }
 ok "https://$H.lan/healthz answers, verified against the new root only"
 ! c -o /dev/null https://$H.lan/healthz 2>/dev/null || fail "HTTPS was trusted without the root: the test proves nothing"
-c --cacert "$ca" -o /dev/null -w '%{http_code} %{redirect_url}\n' https://$H.lan/ | grep -q "^303 https://$H.lan/setup\$" || fail "a new wiki does not send the first visitor to /setup"
-c --cacert "$ca" https://$H.lan/setup | grep -q "Welcome to your wiki" || fail "the first-visit page is not shown"
-ok "the first visit asks for a password"
-c --cacert "$ca" -D - -o /dev/null https://$H.lan/setup | grep -qi '^strict-transport-security:' || fail "no HSTS header"
+c --cacert "$ca" -o /dev/null -w '%{http_code} %{redirect_url}\n' https://$H.lan/ | grep -q "^303 https://$H.lan/login" || fail "a new wiki does not ask the first visitor to sign in"
+code=$(c --cacert "$ca" -o /dev/null -w '%{http_code} %{redirect_url}' -H "Origin: https://$H.lan" --data-urlencode "password=$first_password" https://$H.lan/login)
+case "$code" in "303 https://$H.lan/"*) ;; *) fail "the generated first password does not sign in ($code)" ;; esac
+ok "the first visit signs in with the generated password, not one the visitor chooses"
+c --cacert "$ca" -D - -o /dev/null https://$H.lan/login | grep -qi '^strict-transport-security:' || fail "no HSTS header"
 c -o /dev/null -w '%{http_code} %{redirect_url}\n' http://$H.lan/pages | grep -q "^308 https://$H.lan/pages\$" || fail "port 80 does not redirect to HTTPS"
 c -o "$root/tmp/ca.crt" http://$H.lan/ca.crt && cmp -s "$root/tmp/ca.crt" "$ca" || { c -i http://$H.lan/ca.crt | head -n 12; tail -n 3 "$root/tmp/caddy.log"; fail "http://…/ca.crt is not the root certificate"; }
 ok "port 80 redirects to HTTPS, except /ca.crt, which is the root certificate; HSTS is sent"
