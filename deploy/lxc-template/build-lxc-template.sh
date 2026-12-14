@@ -172,7 +172,7 @@ if find "\$root" -xdev \\( -path "\$root/proc" -o -path "\$root/sys" \\) -prune 
 fi
 # No settings file, DMS connection, database or provisioned mark in the image.
 [ ! -e "\$root/etc/$APP/$APP.env" ] || { echo "the image has a settings file" >&2; exit 1; }
-if grep -Eq '^(ANTHROPIC_API_KEY|DOCWIKI_TOKEN|DOCWIKI_URL)=.+' "\$root/usr/local/share/$APP/wiki.env.example"; then echo "the settings template holds a key" >&2; exit 1; fi
+if grep -Eq '^(ANTHROPIC_API_KEY|DMS_TOKEN|DMS_URL|DOCWIKI_TOKEN|DOCWIKI_URL)=.+' "\$root/usr/local/share/$APP/wiki.env.example"; then echo "the settings template holds a key" >&2; exit 1; fi
 [ -z "\$(ls -A "\$root/etc/$APP/docwiki" 2>/dev/null)" ] || { echo "the image has a DMS connection" >&2; exit 1; }
 [ -z "\$(ls -A "\$root/etc/$APP/keys" 2>/dev/null)" ] || { echo "the image has a saved API key" >&2; exit 1; }
 [ ! -e "\$root/etc/$APP/provisioned" ] || { echo "the image is marked as provisioned" >&2; exit 1; }

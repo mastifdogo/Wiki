@@ -13,7 +13,7 @@ is a read-only copy: recipes are changed on the wiki. "Keep the screen on"
 stops the phone going dark while you cook, where the phone allows it.
 
 At the bottom of the Capture tab, **Check for updates** asks the wiki to look
-for a new release and install it, the same as the wiki's Updates page; the
+for a new release and install it, the same as the wiki's Settings → Updates tab; the
 app reloads by itself when a new version is in.
 
 It uses the wiki's own login. Tick "This is my own device" when logging in on
@@ -28,7 +28,7 @@ will not keep the app for offline use.
 
 The certificate is public; what matters is that it is really your wiki's. Its
 SHA-256 fingerprint is on the container's console, in `wiki doctor`, and on
-the wiki's Settings page. Compare it with what the phone shows before you
+the wiki's Settings → This wiki tab. Compare it with what the phone shows before you
 trust it.
 
 **iPhone or iPad**
@@ -102,5 +102,5 @@ at home too, the Tailscale name works everywhere.
   limit. Without them a recipe shows "Uploaded, but waiting" with the reason,
   and is read once that is put right.
 - The app is part of the wiki and is updated with it: from the app's own
-  **Check for updates** button, the wiki's **Updates** page, or by itself at
+  **Check for updates** button, the wiki's **Settings → Updates** tab, or by itself at
   night if that is switched on there. There is no key or secret to enter.

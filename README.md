@@ -74,8 +74,8 @@ The wiki then asks you to choose your own (4 characters or more), and the
 generated one stops working.
 
 A container made from the template installs the newest release by itself on
-its first start (it needs to reach github.com). Later updates: the **Updates**
-page.
+its first start (it needs to reach github.com). Later updates: **Settings → Updates**
+(the sidebar's Updates link opens it).
 
 Updates never change how the wiki looks, or its web server (Caddy): only the
 admin pages (Settings, Updates, first setup) can get a new look. A release
@@ -88,9 +88,10 @@ wiki-update --accept-look
 
 ### Connecting DMS
 
-DMS is the document archive. Its API and some file and setting names here
-still use its older name, DocWiki (`DOCWIKI_CA`, `/etc/wiki/docwiki/`); they
-mean the same thing.
+DMS is the document archive. The wiki reads `DMS_URL`, `DMS_TOKEN` and
+`DMS_CA`, as the dms-api skill names them; the names from when DMS was called
+DocWiki (`DOCWIKI_*`) still work, and its folder keeps its old name
+(`/etc/wiki/docwiki/`).
 
 The wiki works without DMS. To link the document archive, open
 **Settings → DMS** in the browser, or run this in the container:
@@ -155,8 +156,8 @@ Settings are in `/etc/wiki/wiki.env`; after a change, `systemctl restart wiki wi
 ### The API key for reading recipe photos
 
 Recipes typed in by hand need nothing. To have photos, pasted text and recipe
-web pages read by Claude, open **Settings** in the wiki and paste an Anthropic
-API key under "Reading recipes with Claude". The wiki asks the Claude API once
+web pages read by Claude, open **Settings → Claude** in the wiki and paste an
+Anthropic API key. The wiki asks the Claude API once
 whether it accepts the key, saves it, and reads any imports that were waiting.
 The most the wiki spends in a calendar month (10 dollars unless changed) is
 set in the same place.
@@ -190,7 +191,7 @@ Tests against the real services run only when asked for (what each does and
 costs is at the top of `tests/test_live.py`):
 
 ```bash
-WIKI_LIVE_DOCWIKI=1 DOCWIKI_URL=https://dms.lan DOCWIKI_TOKEN=... DOCWIKI_CA=./docwiki-ca.crt pytest tests/test_live.py
+WIKI_LIVE_DOCWIKI=1 DMS_URL=https://dms.lan DMS_TOKEN=... DMS_CA=./dms-ca.crt pytest tests/test_live.py
 ```
 
 ```bash

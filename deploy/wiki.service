@@ -27,6 +27,7 @@ ProtectHome=yes
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 # Backups to an NFS export (Settings → Backups): NAS servers accept NFS only
 # from a reserved port (below 1024), as the kernel's own client uses. This lets
 # the wiki connect from one, and is the only capability it has.

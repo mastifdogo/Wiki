@@ -196,7 +196,11 @@ def logout(request: Request, con: sqlite3.Connection = Depends(get_db)):
 
 @router.get("/account/password")
 def password_form(request: Request, con: sqlite3.Connection = Depends(get_db)):
-    return page_html(request, "password.html", forced=auth.must_change(con), error="")
+    """The first sign-in's page (no sidebar). Later, changing the password is
+    Settings' Account tab."""
+    if not auth.must_change(con):
+        return RedirectResponse("/settings/account", 303)
+    return page_html(request, "password.html", forced=True, error="")
 
 
 @router.post("/account/password")
@@ -222,14 +226,36 @@ def password_change(request: Request, current: str = Form(""), new: str = Form("
 
 # ---------------------------------------------------------------- settings, updates
 
+# Settings is one window with a row of tabs, each its own page; Updates is
+# one of them. /settings opens the first.
+
 @router.get("/settings")
-def settings_page(request: Request, con: sqlite3.Connection = Depends(get_db)):
+def settings_page():
+    return RedirectResponse("/settings/account", 303)
+
+
+@router.get("/settings/account")
+def settings_account(request: Request):
+    return page_html(request, "password.html", forced=False, error="")
+
+
+@router.get("/settings/appearance")
+def settings_appearance(request: Request):
+    return page_html(request, "settings.html", tab="appearance")
+
+
+@router.get("/settings/claude")
+def settings_claude_page(request: Request, con: sqlite3.Connection = Depends(get_db)):
     from .extract.routes import budget
+    return page_html(request, "settings.html", tab="claude", budget=budget(con),
+                     said=_CLAUDE_SAID.get(request.query_params.get("said", ""), ""), claude_error="")
+
+
+@router.get("/settings/wiki")
+def settings_wiki(request: Request, con: sqlite3.Connection = Depends(get_db)):
     from . import status
     from .docwiki.routes import view as docwiki_view
-    return page_html(request, "settings.html", budget=budget(con), st=status.report(con),
-                     dw=docwiki_view(con), said=_CLAUDE_SAID.get(request.query_params.get("claude", ""), ""),
-                     claude_error="")
+    return page_html(request, "settings.html", tab="wiki", st=status.report(con), dw=docwiki_view(con))
 
 
 _CLAUDE_SAID = {
@@ -245,14 +271,13 @@ def settings_claude(request: Request, action: str = Form(""), api_key: str = For
                     cap: str = Form(""), con: sqlite3.Connection = Depends(get_db)):
     """The API key and the monthly cap. The key is written to the wiki's own
     folder and is never sent back to a browser, logged or put in a backup."""
-    from . import config, status
-    from .docwiki.routes import view as docwiki_view
+    from . import config
     from .extract import claude, imports
     from .extract.routes import budget
 
     def again(message: str):
-        return page_html(request, "settings.html", status=422, budget=budget(con),
-                         st=status.report(con), dw=docwiki_view(con), said="", claude_error=message)
+        return page_html(request, "settings.html", status=422, tab="claude", budget=budget(con),
+                         said="", claude_error=message)
 
     def wake_waiting() -> None:
         for row in con.execute("SELECT id FROM recipe_imports WHERE status = 'waiting'").fetchall():
@@ -282,29 +307,38 @@ def settings_claude(request: Request, action: str = Form(""), api_key: str = For
     except OSError:
         return again(f"The wiki cannot write to {config.keys_dir()}. Inside the container, as root:"
                      f" install -d -m 0700 -o wiki -g wiki {config.keys_dir()}")
-    return RedirectResponse(f"/settings?claude={said}#claude", 303)
+    return RedirectResponse(f"/settings/claude?said={said}", 303)
 
 
-@router.get("/updates")
+@router.get("/settings/updates")
 def updates_page(request: Request, asked: str = ""):
     up = updates.view()
     return page_html(request, "updates.html", up=up, asked=bool(asked) or up["pending"])
 
 
+@router.get("/updates")
+def updates_moved():
+    """Bookmarks from before Updates became a Settings tab."""
+    return RedirectResponse("/settings/updates", 303)
+
+
+# /updates/check and /updates/auto stay too: the phone app posts to the first.
+@router.post("/settings/updates/check")
 @router.post("/updates/check")
 def updates_check(request: Request):
     if updates.available():
         updates.ask_for_check()
     if "application/json" in request.headers.get("accept", ""):     # the phone app
         return JSONResponse({"asked": updates.available()})
-    return RedirectResponse("/updates?asked=1", 303)
+    return RedirectResponse("/settings/updates?asked=1", 303)
 
 
+@router.post("/settings/updates/auto")
 @router.post("/updates/auto")
 def updates_auto(auto: str = Form("")):
     if updates.available():
         updates.set_auto(auto == "on")
-    return RedirectResponse("/updates", 303)
+    return RedirectResponse("/settings/updates", 303)
 
 
 # ---------------------------------------------------------------- pages

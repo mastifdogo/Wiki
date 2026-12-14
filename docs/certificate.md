@@ -11,7 +11,7 @@ without encryption).
 
 A file fetched that way proves nothing by itself, so **check its fingerprint
 before trusting it**. The wiki's SHA-256 fingerprint is on the container's
-console at login, in `wiki doctor`, and on the Settings page. Each section
+console at login, in `wiki doctor`, and on Settings → This wiki. Each section
 below says how to see the fingerprint of the file you downloaded; the two
 must be the same.
 

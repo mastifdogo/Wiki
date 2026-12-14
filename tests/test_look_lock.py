@@ -32,8 +32,9 @@ def test_no_page_brings_its_own_styling():
         assert "<style" not in text and "style=" not in text, t.name
 
 
-@pytest.mark.parametrize("path", ["/settings", "/settings/backups", "/settings/docwiki",
-                                  "/account/password", "/updates"])
+@pytest.mark.parametrize("path", ["/settings/account", "/settings/appearance", "/settings/claude",
+                                  "/settings/docwiki", "/settings/backups", "/settings/wiki",
+                                  "/settings/updates"])
 def test_admin_pages_load_the_admin_stylesheet(client, path):
     page = client.get(path).text
     assert ADMIN_CSS in page and '<body class="admin">' in page

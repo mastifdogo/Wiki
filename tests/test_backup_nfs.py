@@ -41,7 +41,7 @@ def test_nightly_backup_goes_to_the_export_and_can_be_fetched_back(client, con, 
     save(client, "Garden", "Tomatoes and basil")
     r = client.post("/settings/backups", data={**FORM, "action": "save"})
     assert r.status_code == 303 and backup.configured(backup.place(con))
-    assert "127.0.0.1:/mnt/tank/backups/wiki" in client.get("/settings").text
+    assert "127.0.0.1:/mnt/tank/backups/wiki" in client.get("/settings/wiki").text
 
     assert cli.main(["backup"]) == 0                          # what wiki-backup.service runs
     folders = [p for p in (nas / "wiki").iterdir()]
@@ -82,7 +82,7 @@ def test_unreachable_export_is_said_plainly(client, con, nas, monkeypatch):
     client.post("/settings/backups", data=FORM)
     monkeypatch.setenv("NFS_CLIENT_PORT", "1")               # nothing listens there
     assert cli.main(["backup"]) == 1
-    assert "Failed" in client.get("/settings").text
+    assert "Failed" in client.get("/settings/wiki").text
     page = client.get("/settings/backups?show=1").text
     assert 'notice error' in page
 

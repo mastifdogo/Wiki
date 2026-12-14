@@ -28,7 +28,7 @@ def test_address_must_be_https_and_bare():
 def test_connect_on_the_settings_page(client, docwiki, con, caplog):
     from wiki.docwiki import connection
     caplog.set_level(logging.DEBUG)
-    assert "Not connected" in client.get("/settings").text
+    assert "Not connected" in client.get("/settings/wiki").text
 
     r = client.post("/settings/docwiki/root", data={"address": "http://localhost"})
     assert r.status_code == 400 and "only over https" in r.text
@@ -58,7 +58,7 @@ def test_connect_on_the_settings_page(client, docwiki, con, caplog):
     assert con.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 2      # the list was read at once
 
     # The token is in the one file and nowhere a person or a log can see it.
-    for path in ("/settings", "/settings/docwiki", "/docs", "/doc/1", "/search?q=water"):
+    for path in ("/settings/wiki", "/settings/docwiki", "/docs", "/doc/1", "/search?q=water"):
         assert docwiki.token not in client.get(path).text, path
     assert docwiki.token not in caplog.text
     assert docwiki.token not in repr(connection.config())
@@ -345,3 +345,19 @@ def test_backup_never_holds_the_connection(client, linked, tmp_path, monkeypatch
         blob = b"".join(tar.extractfile(m).read() for m in tar.getmembers() if m.isfile())
     assert not any("connect" in n or n.endswith(".crt") for n in names)
     assert linked.token.encode() not in blob
+
+
+def test_the_skill_names_and_the_old_ones_both_work(con, monkeypatch, tmp_path):
+    """DMS_URL / DMS_TOKEN / DMS_CA, as the dms-api skill names them; a
+    container set up when DMS was called DocWiki keeps its DOCWIKI_* lines."""
+    from wiki.docwiki import connection
+    connection.conn_dir().mkdir(parents=True, exist_ok=True)
+    connection.connect_file().write_text("DOCWIKI_URL=https://old.lan\nDOCWIKI_TOKEN=dwk_old\n")
+    assert connection.config().url == "https://old.lan"
+    connection.connect_file().write_text("DMS_URL=https://dms.lan/\nDMS_TOKEN=dwk_new\n")
+    cfg = connection.config()
+    assert cfg.url == "https://dms.lan" and cfg.token == "dwk_new"
+    monkeypatch.setenv("DOCWIKI_CA", str(tmp_path / "old.crt"))
+    assert connection.ca_path() == tmp_path / "old.crt"
+    monkeypatch.setenv("DMS_CA", str(tmp_path / "new.crt"))
+    assert connection.ca_path() == tmp_path / "new.crt"

@@ -9,6 +9,11 @@ pages, Updates, and first setup) may be restyled.
 - Admin styling goes in `wiki/static/admin.css`, which `base.html` loads only
   on those pages (they set `section` to `settings`, `updates` or `setup`, and
   the body gets `class="admin"`). Scope rules under `body.admin`.
+- Admin pages use the skill's frame: a full-width window with a title bar
+  and Close (`base.html`'s admin branch), Settings as a row of tabs
+  (`_settings_tabs.html`; Updates is one, at `/settings/updates`). The rest of
+  the wiki keeps its own window with the search bar: don't move it onto the
+  admin frame.
 - Locked, listed with their SHA-256 in `deploy/look.lock`: `app.css`,
   `wiki.css`, `theme.js`, the capture app's stylesheet, icons and manifest,
   and `deploy/wiki-tls` (Caddy's configuration). Don't edit them. A new feature

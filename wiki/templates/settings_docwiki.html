@@ -1,9 +1,9 @@
 {% set section = "settings" %}
 {% extends "base.html" %}
 {% block title %}DMS · Settings{% endblock %}
+{% set tab = "dms" %}
+{% block tabs %}{% include "_settings_tabs.html" %}{% endblock %}
 {% block main %}
-<p><a href="/settings">‹ Settings</a></p>
-<h1>DMS</h1>
 <p class="muted">DMS is the separate archive that keeps your documents. This wiki only reads from it, through its API: it never changes, uploads or deletes anything there.</p>
 {% if notice %}<div class="notice">{{ notice }}</div>{% endif %}
 {% if request.query_params.get("connected") and dw.status %}<div class="notice ok">Connected. DMS answered with the status below.</div>{% endif %}

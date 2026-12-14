@@ -89,7 +89,7 @@ RECIPE_PRICE_OUTPUT_PER_MTOK=10
 # DMS: connect on the Settings page or with `wiki connect`. The address
 # and token are saved in /etc/wiki/docwiki/connect.env (the wiki's user only),
 # its root certificate here:
-DOCWIKI_CA=/etc/wiki/docwiki/docwiki-ca.crt
+DMS_CA=/etc/wiki/docwiki/docwiki-ca.crt
 ENV
 chmod 0644 "/usr/local/share/$APP/wiki.env.example"
 # A manual install on a machine that is not a container made from the template:

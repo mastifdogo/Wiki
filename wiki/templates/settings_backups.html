@@ -1,9 +1,9 @@
 {% set section = "settings" %}
 {% extends "base.html" %}
 {% block title %}Backups · Settings{% endblock %}
+{% set tab = "backups" %}
+{% block tabs %}{% include "_settings_tabs.html" %}{% endblock %}
 {% block main %}
-<p><a href="/settings">‹ Settings</a></p>
-<h1>Backups</h1>
 <p class="muted">Every night the wiki backs up its pages, recipes, photos and attachments. A backup never holds the DMS token, the API key or this wiki's certificate key.</p>
 {% if notice %}<div class="notice ok">{{ notice }}</div>{% endif %}
 {% if test %}<div class="notice {{ 'ok' if test[0] else 'error' }}" role="status">{{ test[1] }}</div>{% endif %}

@@ -1,4 +1,4 @@
-"""A stand-in for DMS, written from the docwiki-api skill's references/api.md.
+"""A stand-in for DMS, written from the dms-api skill's references/api.md.
 
 It serves the API over HTTPS with a certificate from its own test
 certificate authority (made with openssl for each test), and /ca.crt over

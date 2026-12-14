@@ -10,7 +10,7 @@ from wiki import backup, cli
 
 def test_not_set_up_says_so_and_writes_nowhere(client, con, tmp_path):
     assert cli.main(["backup"]) == 1
-    assert "Backups are not set up, so none are being made" in client.get("/settings").text
+    assert "Backups are not set up, so none are being made" in client.get("/settings/wiki").text
     page = client.get("/settings/backups").text
     assert "Backups are not set up" in page and 'value="folder"' not in page
     assert "Backups on the export" not in page

@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 from ..db import now
 from ..status import fingerprint
-from .docwiki_client import DocWiki, DocWikiError
+from .dms_client import DMS, DMSError
 
 CA_PORT = 80            # DMS serves /ca.crt on plain HTTP, and nothing else there
 TOKEN_COMMAND = "dms api-token create wiki"
@@ -40,8 +40,17 @@ def connect_file() -> Path:
     return conn_dir() / "connect.env"
 
 
+def _env(name: str) -> str:
+    """DMS_URL, DMS_TOKEN, DMS_CA as the dms-api skill names them. The names
+    from when DMS was called DocWiki (DOCWIKI_*) are still read, so a
+    container set up before keeps working."""
+    return (os.environ.get(f"DMS_{name}", "").strip()
+            or os.environ.get(f"DOCWIKI_{name}", "").strip())
+
+
 def ca_path() -> Path:
-    return Path(os.environ.get("DOCWIKI_CA", "").strip() or conn_dir() / "docwiki-ca.crt")
+    # The file keeps its old name: existing containers have it there.
+    return Path(_env("CA") or conn_dir() / "docwiki-ca.crt")
 
 
 @dataclass(frozen=True)
@@ -64,8 +73,8 @@ def config() -> Config | None:
                 values[key.strip()] = value.strip()
     except OSError:
         pass
-    url = values.get("DOCWIKI_URL") or os.environ.get("DOCWIKI_URL", "").strip()
-    token = values.get("DOCWIKI_TOKEN") or os.environ.get("DOCWIKI_TOKEN", "").strip()
+    url = values.get("DMS_URL") or values.get("DOCWIKI_URL") or _env("URL")
+    token = values.get("DMS_TOKEN") or values.get("DOCWIKI_TOKEN") or _env("TOKEN")
     return Config(url.rstrip("/"), token) if url and token else None
 
 
@@ -92,7 +101,7 @@ NOT_CONNECTED = Problem("not_connected", "DMS is not connected",
 
 
 def certificate_causes(detail: str = "", served_fingerprint: str = "") -> list[str]:
-    """The docwiki-api skill's causes, in the order to check them. What this
+    """The dms-api skill's causes, in the order to check them. What this
     wiki could find out by itself is said first in the cause it belongs to."""
     ca = ca_path()
     try:
@@ -119,14 +128,14 @@ def certificate_causes(detail: str = "", served_fingerprint: str = "") -> list[s
     return [one, two, three, four]
 
 
-def explain(exc: DocWikiError, cfg: Config | None = None, deep: bool = False) -> Problem:
+def explain(exc: DMSError, cfg: Config | None = None, deep: bool = False) -> Problem:
     """`deep` also fetches DMS's public /ca.crt to see whether its root changed."""
     problem = _explain(exc, cfg, deep)
     problem.http = exc.status
     return problem
 
 
-def _explain(exc: DocWikiError, cfg: Config | None, deep: bool) -> Problem:
+def _explain(exc: DMSError, cfg: Config | None, deep: bool) -> Problem:
     if exc.certificate_problem:
         served = ""
         if deep and cfg:
@@ -139,7 +148,7 @@ def _explain(exc: DocWikiError, cfg: Config | None, deep: bool) -> Problem:
                        f" sent to it ({exc.detail}). Check these in order:",
                        certificate_causes(exc.detail, served))
     if exc.setup_problem:
-        return Problem("other", "The DMS connection is not set up correctly", exc.detail.replace("DocWiki", "DMS"))
+        return Problem("other", "The DMS connection is not set up correctly", exc.detail)
     if exc.status == 401:
         return Problem("token", "DMS rejected the token",
                        "DMS answered, and its certificate is trusted, but it does not accept this wiki's"
@@ -201,13 +210,13 @@ def blocked(con: sqlite3.Connection) -> Problem | None:
 
 # ---------------------------------------------------------------- calling DMS
 
-def client(timeout: float = 30.0) -> DocWiki:
+def client(timeout: float = 30.0) -> DMS:
     cfg = config()
     if cfg is None:
         raise Unavailable(NOT_CONNECTED)
     try:
-        return DocWiki(cfg.url, cfg.token, timeout=timeout, ca=ca_path() if ca_path().exists() else None)
-    except DocWikiError as exc:
+        return DMS(cfg.url, cfg.token, timeout=timeout, ca=ca_path() if ca_path().exists() else None)
+    except DMSError as exc:
         raise Unavailable(explain(exc, cfg)) from None
 
 
@@ -220,7 +229,7 @@ def call(con: sqlite3.Connection, fn, *, timeout: float = 30.0, deep: bool = Fal
     dw = client(timeout)
     try:
         return fn(dw)
-    except DocWikiError as exc:
+    except DMSError as exc:
         problem = explain(exc, config(), deep)
         if problem.kind == "token":
             set_state(con, "docwiki.blocked", {"kind": "token", "title": problem.title,
@@ -343,8 +352,8 @@ def connect(con: sqlite3.Connection, url: str, pem: str, token: str) -> dict:
         with os.fdopen(fd, "w") as f:
             f.write(pem)
         try:
-            st = DocWiki(url, token, timeout=15, ca=trial).status()
-        except DocWikiError as exc:
+            st = DMS(url, token, timeout=15, ca=trial).status()
+        except DMSError as exc:
             problem = explain(exc, cfg)
             if problem.kind == "certificate":       # judged against the root just confirmed, not the old one
                 problem.causes = [
@@ -358,7 +367,7 @@ def connect(con: sqlite3.Connection, url: str, pem: str, token: str) -> dict:
         Path(trial).unlink(missing_ok=True)
     _write(ca_path(), pem, 0o644)
     _write(connect_file(), f"# Written by `wiki connect`. Only the wiki's user may read this.\n"
-                           f"DOCWIKI_URL={url}\nDOCWIKI_TOKEN={token}\n", 0o600)
+                           f"DMS_URL={url}\nDMS_TOKEN={token}\n", 0o600)
     _clear(con, "docwiki.blocked", "docwiki.pending")
     set_state(con, "docwiki.status", {"at": now(), "status": st})
     return st

@@ -41,13 +41,27 @@
         </ul>
         <ul class="bottom">
           <li><a href="/settings" title="Settings"{% if sec == "settings" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.07-.4.1-.8.1-1.2z" /></svg><span class="label">Settings</span></a></li>
-          <li><a href="/updates" title="Updates"{% if sec == "updates" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg><span class="label">Updates</span></a></li>
+          <li><a href="/settings/updates" title="Updates"{% if sec == "updates" %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" /></svg><span class="label">Updates</span></a></li>
           <li><button class="link theme-toggle" type="button" title="Theme"><svg viewBox="0 0 24 24"></svg><span class="label">Theme</span></button></li>
           <li><form method="post" action="/logout"><button class="link" type="submit" title="Log out"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" /></svg><span class="label">Log out</span></button></form></li>
         </ul>
       </div>
     </nav>
   </aside>
+{% if admin %}
+  <section class="window" aria-label="{% block wintitle_label %}Settings{% endblock %}">
+    <header class="win-bar">
+      <span class="win-title">{% block wintitle %}Settings{% endblock %}</span>
+      <button class="icon-button win-close" type="button" title="Close" aria-label="Close">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </header>
+    <div class="win-body"><main>
+{% block tabs %}{% endblock %}
+{{ self.main() }}
+    </main></div>
+  </section>
+{% else %}
   <div class="window">
     <main class="{% block mainclass %}{% endblock %}">
       <div class="topbar">
@@ -60,6 +74,7 @@
 {% block main %}{% endblock %}
     </main>
   </div>
+{% endif %}
 </div>
 {% endblock %}
 </body>

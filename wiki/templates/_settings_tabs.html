@@ -1,0 +1,14 @@
+{# Settings' row of tabs, each its own page. Set `tab` before including. #}
+<nav class="tabs" aria-label="Settings">
+{% for href, key, label, hint in [
+  ("/settings/account", "account", "Account", "Your password"),
+  ("/settings/appearance", "appearance", "Appearance", "Theme"),
+  ("/settings/claude", "claude", "Claude", "Reading recipes with Claude: API key and monthly cap"),
+  ("/settings/docwiki", "dms", "DMS", "The document archive this wiki reads from"),
+  ("/settings/backups", "backups", "Backups", "Backups to an NFS export on the NAS"),
+  ("/settings/wiki", "wiki", "This wiki", "Version and this wiki's certificate"),
+  ("/settings/updates", "updates", "Updates", "New releases from GitHub"),
+] %}
+  <a href="{{ href }}" title="{{ hint }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}
+</nav>

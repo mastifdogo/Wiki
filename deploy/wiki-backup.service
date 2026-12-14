@@ -19,6 +19,9 @@ ProtectSystem=strict
 ReadWritePaths=/var/lib/wiki
 ProtectHome=yes
 PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 # An NFS export accepts only connections from a reserved port (see wiki.service).
 AmbientCapabilities=CAP_NET_BIND_SERVICE
 CapabilityBoundingSet=CAP_NET_BIND_SERVICE

@@ -1,8 +1,8 @@
 """Tests against the real services. None of them runs unless asked for.
 
-    WIKI_LIVE_DOCWIKI=1       the checks from the docwiki-api skill, against the
-                              DMS named by DOCWIKI_URL, DOCWIKI_TOKEN and
-                              DOCWIKI_CA. Free: status, search, one document.
+    WIKI_LIVE_DOCWIKI=1       the checks from the dms-api skill, against the
+                              DMS named by DMS_URL, DMS_TOKEN and
+                              DMS_CA. Free: status, search, one document.
                               One request is sent with a wrong token.
     WIKI_LIVE_DOCWIKI_PAID=1  in addition (both flags): one question and one
                               summary. Each costs the DMS owner money.
@@ -21,7 +21,9 @@ FLAG = os.environ.get("WIKI_LIVE_DOCWIKI") == "1"
 PAID = FLAG and os.environ.get("WIKI_LIVE_DOCWIKI_PAID") == "1"
 CLAUDE = os.environ.get("WIKI_LIVE_CLAUDE") == "1"
 # Read now: the ordinary fixtures clear these so that no other test can reach a real DMS.
-REAL = {name: os.environ.get(name, "") for name in ("DOCWIKI_URL", "DOCWIKI_TOKEN", "DOCWIKI_CA")}
+# The dms-api skill's names; the old DOCWIKI_* ones are still read.
+REAL = {f"DMS_{n}": os.environ.get(f"DMS_{n}", "") or os.environ.get(f"DOCWIKI_{n}", "")
+        for n in ("URL", "TOKEN", "CA")}
 API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 
 docwiki_live = pytest.mark.skipif(not FLAG, reason="set WIKI_LIVE_DOCWIKI=1 to test against a real DMS")
@@ -44,11 +46,11 @@ def test_status_with_the_root_and_the_certificate_error_without(live, monkeypatc
     from wiki.docwiki import connection
     st = connection.status(live, max_age=0, deep=True)
     assert st.get("api_version"), st
-    assert REAL["DOCWIKI_URL"].startswith("https://")
+    assert REAL["DMS_URL"].startswith("https://")
     assert not connection.root_changed(st), "the saved root is not the one DMS reports"
     # Without the root: the certificate error, not "unreachable" and not a token error.
     # (Holds unless DMS's certificate is from an authority the system already trusts.)
-    monkeypatch.setenv("DOCWIKI_CA", str(tmp_path / "no-such-file.crt"))
+    monkeypatch.setenv("DMS_CA", str(tmp_path / "no-such-file.crt"))
     with pytest.raises(connection.Unavailable) as e:
         connection.status(live, max_age=0)
     assert e.value.problem.kind == "certificate" and e.value.problem.causes
@@ -57,16 +59,16 @@ def test_status_with_the_root_and_the_certificate_error_without(live, monkeypatc
 @docwiki_live
 def test_a_wrong_token_is_one_clear_error_and_no_retry(live, monkeypatch):
     from wiki.docwiki import connection
-    from wiki.docwiki.docwiki_client import DocWiki
+    from wiki.docwiki.dms_client import DMS
     sent = []
-    real = DocWiki._request
+    real = DMS._request
 
     def counting(self, *args, **kwargs):
         sent.append(args)
         return real(self, *args, **kwargs)
 
     monkeypatch.setattr(DMS, "_request", counting)
-    monkeypatch.setenv("DOCWIKI_TOKEN", "dwk_this-token-is-wrong-on-purpose")
+    monkeypatch.setenv("DMS_TOKEN", "dwk_this-token-is-wrong-on-purpose")
     with pytest.raises(connection.Unavailable) as e:
         connection.status(live, max_age=0)
     assert e.value.problem.kind == "token"

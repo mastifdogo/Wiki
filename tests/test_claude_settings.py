@@ -25,10 +25,10 @@ def api(monkeypatch):
 def test_saving_a_key(client, api, caplog):
     from wiki import config
     caplog.set_level(logging.DEBUG)
-    page = client.get("/settings").text
+    page = client.get("/settings/claude").text
     assert "No API key" in page and 'type="password"' in page
     r = client.post("/settings/claude", data={"action": "key", "api_key": f"  {KEY}\n"})
-    assert r.status_code == 303 and r.headers["location"] == "/settings?claude=ok#claude"
+    assert r.status_code == 303 and r.headers["location"] == "/settings/claude?said=ok"
     assert KEY not in r.headers["location"]
     assert api["keys"] == [KEY]
     s = config.get_settings()
@@ -53,7 +53,7 @@ def test_a_key_that_cannot_be_checked_is_saved_with_a_warning(client, api):
     from wiki import config
     api["answer"] = "unknown"
     r = client.post("/settings/claude", data={"action": "key", "api_key": KEY})
-    assert r.headers["location"] == "/settings?claude=unknown#claude"
+    assert r.headers["location"] == "/settings/claude?said=unknown"
     assert config.get_settings().anthropic_api_key == KEY
     assert "could not be reached" in client.get(r.headers["location"]).text
 
@@ -68,11 +68,11 @@ def test_forgetting_falls_back_to_the_settings_file(client, api, monkeypatch):
     from wiki import config
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-from-the-env-file-0000000")
     assert config.get_settings().key_from == "file"
-    assert "wiki.env" in client.get("/settings").text
+    assert "wiki.env" in client.get("/settings/claude").text
     client.post("/settings/claude", data={"action": "key", "api_key": KEY})
     assert config.get_settings().anthropic_api_key == KEY
     r = client.post("/settings/claude", data={"action": "remove"})
-    assert r.headers["location"] == "/settings?claude=removed#claude"
+    assert r.headers["location"] == "/settings/claude?said=removed"
     s = config.get_settings()
     assert s.anthropic_api_key == "sk-ant-from-the-env-file-0000000" and s.key_from == "file"
     assert KEY not in config.claude_file().read_text()
@@ -81,11 +81,11 @@ def test_forgetting_falls_back_to_the_settings_file(client, api, monkeypatch):
 def test_the_cap(client, api, monkeypatch):
     from wiki import config
     monkeypatch.setenv("RECIPE_SPEND_CAP_USD", "10")
-    assert 'value="10.00"' in client.get("/settings").text
+    assert 'value="10.00"' in client.get("/settings/claude").text
     r = client.post("/settings/claude", data={"action": "cap", "cap": "25.5"})
     assert r.status_code == 303
     assert config.get_settings().spend_cap_usd == 25.5
-    assert "of the $25.50 cap" in client.get("/settings").text
+    assert "of the $25.50 cap" in client.get("/settings/claude").text
     for bad in ("", "lots", "-1", "1001", "nan", "inf"):
         r = client.post("/settings/claude", data={"action": "cap", "cap": bad})
         assert r.status_code == 422, bad
