@@ -18,6 +18,7 @@ import pytest
 REPO = Path(__file__).parent.parent
 UPDATER = REPO / "deploy" / "wiki-update"
 LOCK = (REPO / "deploy" / "look.lock").read_text()
+GOOD_TOKEN = "github_pat_" + "a" * 40
 ARCH = subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True
                       ).stdout.strip() or "amd64"
 
@@ -71,6 +72,8 @@ class Hub:
         self.tamper = False
         self.look = "kept"
         self.health = True
+        self.private = False     # like a private repository: only the API, only with GOOD_TOKEN
+        self.leaks = []          # downloads that reached the signed address with a token
         hub = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -81,6 +84,17 @@ class Hub:
                 self.do_GET()
 
             def do_GET(self):
+                auth = self.headers.get("Authorization", "")
+                if self.path.startswith("/api/"):
+                    return self.api(auth)
+                if self.path.startswith("/signed/"):
+                    if auth:
+                        hub.leaks.append(self.path)
+                    self.path = f"/me/wiki/releases/download/{hub.latest}/" + self.path[len("/signed/"):]
+                elif hub.private and self.path.startswith("/me/"):
+                    self.send_response(404)
+                    self.end_headers()
+                    return
                 if self.path == "/healthz":
                     self.send_response(200 if hub.health else 503)
                     self.end_headers()
@@ -108,6 +122,33 @@ class Hub:
                 self.end_headers()
                 if self.command == "GET":
                     self.wfile.write(body)
+
+            def api(self, auth):
+                # A stand-in for api.github.com: the good token or nothing.
+                if auth != f"Bearer {GOOD_TOKEN}":
+                    self.send_response(401 if auth else 404)
+                    self.end_headers()
+                    return
+                names = [f"wiki-{hub.latest}-linux-{ARCH}.tar.gz", "SHA256SUMS"]
+                if self.path == "/api/repos/me/wiki/releases/latest":
+                    body = json.dumps({"tag_name": hub.latest,
+                                       "assets": [{"id": i + 1, "name": n} for i, n in enumerate(names)]}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                n = self.path.rsplit("/", 1)[-1]
+                if (self.path.startswith("/api/repos/me/wiki/releases/assets/") and n.isdigit()
+                        and 1 <= int(n) <= len(names) and self.headers.get("Accept") == "application/octet-stream"):
+                    # GitHub sends a download on to a signed address on another host.
+                    self.send_response(302)
+                    port = self.server.server_address[1]
+                    self.send_header("Location", f"http://localhost:{port}/signed/{names[int(n) - 1]}")
+                    self.end_headers()
+                    return
+                self.send_response(404)
+                self.end_headers()
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
@@ -137,8 +178,8 @@ def box(tmp_path):
 
     def run(*args):
         env = {"PATH": f"{fake}:{os.environ['PATH']}", "WIKI_UPDATE_ROOT": str(root),
-               "WIKI_UPDATE_GITHUB": hub.url, "WIKI_UPDATE_HEALTH_URL": hub.url + "/healthz",
-               "WIKI_UPDATE_HEALTH_TRIES": "1", "no_proxy": "127.0.0.1", "NO_PROXY": "127.0.0.1"}
+               "WIKI_UPDATE_GITHUB": hub.url, "WIKI_UPDATE_API": hub.url + "/api", "WIKI_UPDATE_HEALTH_URL": hub.url + "/healthz",
+               "WIKI_UPDATE_HEALTH_TRIES": "1", "no_proxy": "127.0.0.1,localhost", "NO_PROXY": "127.0.0.1,localhost"}
         return subprocess.run(["sh", str(UPDATER), *args], env=env, capture_output=True, text=True)
 
     def status():
@@ -265,3 +306,45 @@ def test_a_container_from_before_the_lock_takes_the_first_locked_release(box):
 
 def test_an_unknown_argument_is_refused(box):
     assert box.run("--force").returncode == 2 and box.version() == "v1.0.0"
+
+
+def test_a_private_repository_needs_the_token_saved_on_the_page(box):
+    box.hub.private = True
+    (box.cfg / "run-now").touch()
+    assert box.run().returncode != 0
+    st = box.status()
+    assert "private" in st["message"] and "Updates page" in st["message"] and st["token"] == "none"
+    assert box.version() == "v1.0.0"
+
+    (box.cfg / "github-token").write_text(GOOD_TOKEN + "\n")
+    r = box.run()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not (box.cfg / "github-token").exists()
+    token = box.root / "etc/wiki/github-token"
+    assert token.read_text().strip() == GOOD_TOKEN and token.stat().st_mode & 0o777 == 0o600
+    st = box.status()
+    assert box.version() == "v1.1.0" and st["token"] == "saved"
+    assert st["message"].startswith("GitHub token saved. Installed v1.1.0")
+    assert GOOD_TOKEN not in r.stdout + r.stderr + json.dumps(st)
+    assert box.hub.leaks == [] and not (box.root / "var/cache/wiki-update/.auth").exists()
+
+    (box.cfg / "github-token").write_text("clear\n")
+    box.run()
+    assert not token.exists() and box.status()["token"] == "none"
+
+
+def test_a_refused_or_malformed_token_or_a_link_is_reported_and_not_kept(box):
+    box.hub.private = True
+    token = box.root / "etc/wiki/github-token"
+    token.write_text("ghp_" + "b" * 36 + "\n")
+    (box.cfg / "run-now").touch()
+    assert box.run().returncode != 0
+    assert "refused the saved token" in box.status()["message"]
+    token.unlink()
+    for junk in ("not a token", "short", "github_pat_aaaaaaaaaaaaaaaaaaaaaaaa;id"):
+        (box.cfg / "github-token").write_text(junk)
+        box.run()
+        assert not token.exists() and "was not saved" in box.status()["message"]
+    (box.cfg / "github-token").symlink_to(box.root / "etc/wiki/update-repo")
+    box.run()
+    assert not token.exists() and not (box.cfg / "github-token").is_symlink()

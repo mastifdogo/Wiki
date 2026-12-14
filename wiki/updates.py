@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from . import __version__
@@ -36,6 +37,31 @@ def ask_for_check() -> None:
     (config_dir() / "run-now").touch()
 
 
+# What a GitHub token looks like (classic ghp_..., fine-grained github_pat_...).
+TOKEN_RE = re.compile(r"[A-Za-z0-9_]{20,255}")
+
+
+def save_token(token: str) -> None:
+    """Hand a GitHub token (or "clear") to the updater, which moves it into a
+    root-only file and checks for updates with it. Needed once the repository
+    is private. The wiki never keeps it and can't read it back."""
+    token = token.strip()
+    if token != "clear" and not TOKEN_RE.fullmatch(token):
+        raise ValueError("That doesn't look like a GitHub token (github_pat_… or ghp_…). Nothing was saved.")
+    path = config_dir() / "github-token"
+    path.unlink(missing_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(token + "\n")
+
+
+def token_state() -> str:
+    """"pending" while the updater hasn't taken a saved token, else what it last said: "saved", "none" or ""."""
+    if (config_dir() / "github-token").exists():
+        return "pending"
+    return status().get("token", "")
+
+
 def set_auto(on: bool) -> None:
     path = config_dir() / "auto"
     if on:
@@ -60,7 +86,7 @@ def status() -> dict:
     if not isinstance(data, dict):
         return {}
     return {k: str(data.get(k, ""))[:300] for k in
-            ("state", "message", "current", "latest", "installed", "started_at", "finished_at")}
+            ("state", "message", "current", "latest", "installed", "started_at", "finished_at", "token")}
 
 
 def view() -> dict:
@@ -68,4 +94,5 @@ def view() -> dict:
     checked = (st.get("finished_at") or st.get("started_at") or "")[:16].replace("T", " ")
     return {"available": available(), "installed": installed_version(), "auto": auto_on(),
             "status": st, "checked": checked + " UTC" if checked else "",
-            "pending": (config_dir() / "run-now").exists()}
+            "pending": (config_dir() / "run-now").exists() or (config_dir() / "github-token").exists(),
+            "token": token_state()}

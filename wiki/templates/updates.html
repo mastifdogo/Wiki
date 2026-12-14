@@ -26,4 +26,15 @@
   </form>
   <p class="muted small">An update downloads the newest release from GitHub, checks it, backs up the database, installs it and restarts the wiki. If the new version does not start, the old one is put back.</p>
 </div>
+<form method="post" action="/settings/updates/token" class="card limit">
+  <h2>GitHub token</h2>
+  <p class="small">Needed once the wiki's repository is private: a fine-grained GitHub token with read-only access to Contents of that repository only. The updater keeps it where only it can read it, and checks for updates with it as soon as it is saved.</p>
+  <p class="small">{% if up.token == "saved" %}<strong>A token is saved.</strong>{% elif up.token == "pending" %}Handing the token to the updater…{% else %}No token is saved.{% endif %}</p>
+  {% if token_bad %}<div class="notice error">That doesn't look like a GitHub token (github_pat_… or ghp_…). Nothing was saved.</div>{% endif %}
+  <div class="toolbar">
+    <input id="github_token" name="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" aria-label="GitHub token"{% if not up.available %} disabled{% endif %}>
+    <button class="primary" type="submit"{% if not up.available %} disabled{% endif %}>Save token</button>
+    {% if up.token == "saved" %}<button type="submit" name="clear" value="1" title="Forget the saved token">Remove</button>{% endif %}
+  </div>
+</form>
 {% endblock %}

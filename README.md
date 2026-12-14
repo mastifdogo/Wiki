@@ -9,17 +9,47 @@ only through DMS's API.
 
 On the Proxmox host, as root (`<ctid>` is a free container number):
 
+With the repository private, the template has no public link: the
+download needs a GitHub token. Make one at
+<https://github.com/settings/personal-access-tokens/new>: a **fine-grained**
+token, *Only select repositories* → `mastifdogo/Wiki`, *Repository permissions* →
+**Contents: Read-only**, nothing else. The same token goes into the
+container afterwards, so it can update itself. Keep it somewhere safe
+(GitHub shows it once).
+
 ```bash
-wget -O /var/lib/vz/template/cache/debian-13-wiki_amd64.tar.zst https://github.com/mastifdogo/Wiki/releases/download/lxc-template/debian-13-wiki_amd64.tar.zst
+read -rs GITHUB_TOKEN && export GITHUB_TOKEN     # paste the token, then Enter
+curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vnd.github.raw" \
+  -o pve-template.sh https://api.github.com/repos/mastifdogo/Wiki/contents/deploy/pve-template.sh
+sh pve-template.sh download
 ```
 
-Compare its checksum with `SHA256SUMS` on the same release page, then:
+It saves `/var/lib/vz/template/cache/debian-13-wiki_amd64.tar.zst` after
+checking it against the release's `SHA256SUMS`. (While the repository is
+still public, `wget` of
+`https://github.com/mastifdogo/Wiki/releases/download/lxc-template/debian-13-wiki_amd64.tar.zst`
+works too.)
+
+Then:
 
 ```bash
 pct create <ctid> local:vztmpl/debian-13-wiki_amd64.tar.zst --hostname wiki --unprivileged 1 --features nesting=1 --cores 1 --memory 1024 --swap 256 --rootfs local-lvm:8 --net0 name=eth0,bridge=vmbr0,ip=dhcp --password
 ```
 
 **Nesting must be on**, or the services fail to start.
+
+Before its first start, give the container the token, so first boot can
+install the newest release from the private repository (in the same shell,
+or with `GITHUB_TOKEN` set again):
+
+```bash
+sh pve-template.sh token <ctid>
+```
+
+It writes `/etc/wiki/github-token` inside the container (root-only). Without
+it the container still starts, and its **Updates** page says to save a
+token there. A token can be saved, replaced or removed on that page at any
+time.
 
 ### Backups to a NAS
 

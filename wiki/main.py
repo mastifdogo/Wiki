@@ -311,9 +311,9 @@ def settings_claude(request: Request, action: str = Form(""), api_key: str = For
 
 
 @router.get("/settings/updates")
-def updates_page(request: Request, asked: str = ""):
+def updates_page(request: Request, asked: str = "", token: str = ""):
     up = updates.view()
-    return page_html(request, "updates.html", up=up, asked=bool(asked) or up["pending"])
+    return page_html(request, "updates.html", up=up, asked=bool(asked) or up["pending"], token_bad=token == "bad")
 
 
 @router.get("/updates")
@@ -331,6 +331,17 @@ def updates_check(request: Request):
     if "application/json" in request.headers.get("accept", ""):     # the phone app
         return JSONResponse({"asked": updates.available()})
     return RedirectResponse("/settings/updates?asked=1", 303)
+
+
+@router.post("/settings/updates/token")
+def updates_token(token: str = Form(""), clear: str = Form("")):
+    if updates.available():
+        try:
+            updates.save_token("clear" if clear else token)
+        except ValueError:
+            return RedirectResponse("/settings/updates?token=bad", 303)
+        return RedirectResponse("/settings/updates?asked=1", 303)
+    return RedirectResponse("/settings/updates", 303)
 
 
 @router.post("/settings/updates/auto")

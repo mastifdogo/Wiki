@@ -142,6 +142,28 @@ def test_updates_page_asks_and_shows_status(client, tmp_path, monkeypatch):
     assert not (cfg / "auto").exists()
 
 
+def test_a_github_token_is_handed_to_the_updater_and_never_shown(client, tmp_path):
+    cfg, st = tmp_path / "update-config", tmp_path / "update-status"
+    cfg.mkdir(), st.mkdir()
+    token = "github_pat_" + "a" * 40
+    assert "No token is saved" in client.get("/settings/updates").text
+    for bad in ("", "short", "github_pat_aaaaaaaaaaaaaaaaaaaaaaaa; reboot"):
+        r = client.post("/settings/updates/token", data={"token": bad})
+        assert r.headers["location"] == "/settings/updates?token=bad" and not (cfg / "github-token").exists()
+    assert "look like a GitHub token" in client.get("/settings/updates?token=bad").text
+    assert client.post("/settings/updates/token", data={"token": f" {token}\n"}).headers["location"] == "/settings/updates?asked=1"
+    req = cfg / "github-token"
+    assert req.read_text() == token + "\n" and req.stat().st_mode & 0o777 == 0o600
+    page = client.get("/settings/updates").text
+    assert "Handing the token to the updater" in page and token not in page
+    req.unlink()                                    # the updater took it
+    (st / "status.json").write_text(json.dumps({"state": "ok", "message": "GitHub token saved. Up to date.", "token": "saved"}))
+    page = client.get("/settings/updates").text
+    assert "A token is saved" in page and 'name="clear"' in page
+    client.post("/settings/updates/token", data={"clear": "1"})
+    assert req.read_text() == "clear\n"
+
+
 def test_every_page_has_the_frame_with_its_foot(client):
     page = client.get("/pages").text
     foot = page[page.index('<ul class="bottom">'):]
