@@ -30,6 +30,11 @@ render() {
 	admin off
 	# The redirect to HTTPS is written out below, so /ca.crt can be left out of it.
 	auto_https disable_redirects
+	# HTTP/1.1 and HTTP/2 only. HTTP/3 needs UDP port 443 as well, and if
+	# anything else holds that, Caddy does not start at all.
+	servers {
+		protocols h1 h2
+	}
 }
 
 # Port 80 only redirects, except for this wiki's root certificate, which is

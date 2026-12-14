@@ -25,7 +25,7 @@ ls "$out"/wheels/wiki-*.whl >/dev/null
 cp requirements.lock "$out/"
 cp deploy/look.lock "$out/look.lock"
 echo "$VERSION" >"$out/VERSION"
-for f in install.sh wiki-update wiki-tls wiki-motd wiki.service wiki-worker.service \
+for f in install.sh caddy-install.sh wiki-update wiki-tls wiki-motd wiki.service wiki-worker.service \
 	wiki-backup.service wiki-backup.timer wiki-update.service wiki-update.timer \
 	wiki-update.path wiki-motd.service wiki-sync.service wiki-sync.timer; do
 	cp "deploy/$f" "$out/deploy/"

@@ -22,7 +22,7 @@ APP_USER_UID=990                # fixed, so a host directory can be chown'ed for
 #   dbus          systemctl     iproute2, ifupdown, isc-dhcp-client   Proxmox's network setup
 PACKAGES=(systemd-sysv dbus login iproute2 iputils-ping ifupdown isc-dhcp-client openssh-server ca-certificates curl less nano procps tzdata
 	python3 python3-venv   # the wiki runs in its own virtualenv on Debian's Python
-	caddy openssl          # HTTPS front end; openssl prints the certificate's fingerprint
+	openssl                # prints the certificate's fingerprint (Caddy: deploy/caddy-install.sh)
 	poppler-utils          # pdftoppm: PDF recipes become page images
 	util-linux)            # runuser, mountpoint
 # Units to enable in the image.
@@ -31,7 +31,7 @@ UNITS=("$APP-firstboot.service" "$APP.service" "$APP-worker.service" "$APP-backu
 # Files that must exist in the finished image; the build fails if one is missing.
 REQUIRE=(usr/bin/login sbin/init "usr/local/bin/$APP" "usr/local/sbin/$APP-firstboot"
 	"usr/local/sbin/$APP-update" "etc/$APP/update-repo" "usr/local/sbin/$APP-tls" "usr/local/sbin/$APP-motd"
-	"usr/local/share/$APP/wiki.env.example" usr/bin/caddy usr/bin/pdftoppm usr/bin/openssl usr/bin/curl usr/sbin/runuser
+	"usr/local/share/$APP/wiki.env.example" usr/bin/caddy "usr/local/share/$APP/caddy-install.sh" usr/bin/pdftoppm usr/bin/openssl usr/bin/curl usr/sbin/runuser
 	etc/ssl/certs/ca-certificates.crt)
 # With the updater, add: "usr/local/sbin/$APP-update" "etc/$APP/update-repo"
 # 1 if the application's installer downloads anything (a voice model, a
@@ -139,6 +139,13 @@ net_off() { if [ "\$made_resolv" = 1 ]; then rm -f "\$root/etc/resolv.conf"; fi;
 mkdir -p "\$root/opt/$APP-release"
 cp -R "$stage/." "\$root/opt/$APP-release/"
 
+# Caddy: the Caddy project's own package, pinned by version and SHA-256
+# (deploy/caddy-install.sh), not Debian's older one. Installed here with the
+# network on, so the installer finds it.
+net_on
+in_root sh /opt/$APP-release/deploy/caddy-install.sh
+net_off
+
 # The application, installed by its own installer (the one a manual install uses).
 if [ "$INSTALL_NEEDS_NETWORK" = 1 ]; then net_on; fi
 in_root env APP_UID=$APP_USER_UID sh /opt/$APP-release/deploy/install.sh >/dev/null
@@ -166,6 +173,7 @@ http:// {
 	respond "The wiki's first-boot setup has not finished: systemctl status wiki-firstboot" 503
 }
 CADDYFILE
+in_root sh /usr/local/share/$APP/caddy-install.sh --check || { echo "the image does not have the pinned Caddy" >&2; exit 1; }
 rm -rf "\$root/var/lib/caddy/.local" "\$root/var/lib/caddy/.config" "\$root/root/.local/share/caddy"
 if find "\$root" -xdev \\( -path "\$root/proc" -o -path "\$root/sys" \\) -prune -o \\( -path '*/pki/authorities/*' -o -name 'root.key' -o -name 'intermediate.key' \\) -print | grep -q .; then
 	echo "the image contains a Caddy certificate authority" >&2; exit 1

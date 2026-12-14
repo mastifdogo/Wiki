@@ -20,6 +20,15 @@ for f in VERSION requirements.lock look.lock wheels deploy/wiki.service; do
 	[ -e "$here/$f" ] || { echo "$here is not a wiki release (no $f)" >&2; exit 1; }
 done
 
+# --- Caddy: the Caddy project's own package, pinned by version and SHA-256
+# (deploy/caddy-install.sh), not Debian's much older one. An install that has a
+# Caddy already keeps it if the download fails, and is upgraded next time. ------
+if ! sh "$here/deploy/caddy-install.sh"; then
+	command -v caddy >/dev/null 2>&1 || { echo "Caddy could not be installed (deploy/caddy-install.sh)" >&2; exit 1; }
+	log "WARNING: Caddy was not upgraded; the installed one is kept"
+fi
+install -D -m 0755 "$here/deploy/caddy-install.sh" "/usr/local/share/$APP/caddy-install.sh"
+
 # --- The service user ------------------------------------------------------------
 getent group "$APP" >/dev/null || groupadd --system --gid "$APP_UID" "$APP"
 getent passwd "$APP" >/dev/null || useradd --system --uid "$APP_UID" --gid "$APP" \
@@ -92,6 +101,13 @@ RECIPE_PRICE_OUTPUT_PER_MTOK=10
 DMS_CA=/etc/wiki/docwiki/docwiki-ca.crt
 ENV
 chmod 0644 "/usr/local/share/$APP/wiki.env.example"
+# A container already set up (first boot has filled TLS_NAMES): Caddy's
+# configuration is rewritten by this release's wiki-tls, and a Caddy that had
+# stopped (it could not open a port, say) starts again.
+if [ -d /run/systemd/system ] && grep -Eq '^TLS_NAMES=.+' "$ETC/$APP.env" 2>/dev/null; then
+	/usr/local/sbin/wiki-tls render || log "WARNING: Caddy's configuration could not be rewritten"
+	systemctl is-active --quiet caddy || systemctl restart caddy || log "WARNING: Caddy did not start: journalctl -u caddy"
+fi
 # A manual install on a machine that is not a container made from the template:
 #   install -m 0640 -g wiki /usr/local/share/wiki/wiki.env.example /etc/wiki/wiki.env
 log "installed"
